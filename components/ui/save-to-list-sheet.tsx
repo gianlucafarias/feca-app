@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
@@ -289,6 +289,9 @@ export function SaveToListSheet({
             <ActivityIndicator color={fecaTheme.colors.primary} style={styles.loader} />
           ) : (
             <ScrollView
+              alwaysBounceVertical={false}
+              bounces={false}
+              overScrollMode="never"
               keyboardDismissMode="on-drag"
               keyboardShouldPersistTaps="handled"
               showsVerticalScrollIndicator={false}

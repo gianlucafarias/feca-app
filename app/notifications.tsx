@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
@@ -48,8 +48,8 @@ function notificationFallbackText(notification: ApiNotification): string {
   switch (notification.type) {
     case "follow":
       return actor
-        ? `${actor.displayName} empezo a seguirte`
-        : "Alguien empezo a seguirte";
+        ? `${actor.displayName} empezó a seguirte`
+        : "Alguien empezó a seguirte";
     case "group_invite":
       return actor ? `${actor.displayName} te invito a un plan` : "Te invitaron a un plan";
     case "group_joined":
@@ -63,15 +63,15 @@ function notificationFallbackText(notification: ApiNotification): string {
     case "diary_published":
       return actor ? `${actor.displayName} publico una guia` : "Nueva guia en tu red";
     case "group_invite_reminder":
-      return "Tenes una invitacion pendiente";
+      return "Tienes una invitación pendiente";
     case "group_event_rsvp_reminder":
       return "Falta tu respuesta en un plan";
     case "group_event_today_reminder":
-      return "Tenes un plan para hoy";
+      return "Tienes un plan para hoy";
     case "weekly_digest":
       return "Resumen semanal disponible";
     case "contextual_recommendation":
-      return "Tenemos una recomendacion para vos";
+      return "Tenemos una recomendación para ti";
     default:
       return "Nueva notificacion";
   }
@@ -184,9 +184,9 @@ export default function NotificationsScreen() {
         <View style={styles.flex}>
           <StackScreenHeader title="Notificaciones" />
           <EmptyState
-            description="Inicia sesion para ver avisos de tu red y tus planes."
+            description="Inicia sesión para ver avisos de tu red y tus planes."
             icon="notifications-outline"
-            title="Sin sesion"
+            title="Sin sesión"
           />
         </View>
       </PageBackground>
@@ -200,16 +200,22 @@ export default function NotificationsScreen() {
           right={
             hasUnread ? (
               <Pressable
-                accessibilityLabel="Marcar todas como leidas"
+                accessibilityLabel="Marcar todas como leídas"
                 accessibilityRole="button"
                 disabled={markAllBusy}
                 hitSlop={8}
                 onPress={() => void handleMarkAllRead()}
                 style={styles.markAllBtn}
               >
-                <Text style={styles.markAllText}>
-                  {markAllBusy ? "..." : "Todas leidas"}
-                </Text>
+                {markAllBusy ? (
+                  <ActivityIndicator color={fecaTheme.colors.primary} size="small" />
+                ) : (
+                  <Ionicons
+                    color={fecaTheme.colors.primary}
+                    name="checkmark-done-outline"
+                    size={22}
+                  />
+                )}
               </Pressable>
             ) : null
           }
@@ -222,6 +228,8 @@ export default function NotificationsScreen() {
           </View>
         ) : (
           <FlatList
+            alwaysBounceVertical
+            bounces
             contentContainerStyle={[
               styles.list,
               { paddingBottom: listPaddingBottom },
@@ -231,11 +239,12 @@ export default function NotificationsScreen() {
             keyExtractor={(item) => item.id}
             ListEmptyComponent={
               <EmptyState
-                description="Cuando haya novedades de tu red o tus planes, las vas a ver aca."
+            description="Cuando haya novedades de tu red o tus planes, las vas a ver acá."
                 icon="notifications-outline"
                 title="Nada nuevo"
               />
             }
+            overScrollMode="auto"
             refreshControl={
               <RefreshControl
                 onRefresh={() => void onRefresh()}
@@ -307,14 +316,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: fecaTheme.spacing.lg,
   },
   markAllBtn: {
+    alignItems: "center",
+    backgroundColor: fecaTheme.surfaces.high,
+    borderRadius: fecaTheme.radii.pill,
+    height: 40,
     justifyContent: "center",
-    minHeight: 40,
-    paddingHorizontal: fecaTheme.spacing.xs,
-  },
-  markAllText: {
-    ...fecaTheme.typography.meta,
-    color: fecaTheme.colors.primary,
-    fontFamily: "PlusJakartaSans_600SemiBold",
+    width: 40,
   },
   row: {
     alignItems: "center",
@@ -355,7 +362,7 @@ const styles = StyleSheet.create({
   iconPlaceholder: {
     alignItems: "center",
     backgroundColor: fecaTheme.surfaces.low,
-    borderRadius: 24,
+    borderRadius: fecaTheme.radii.pill,
     height: 48,
     justifyContent: "center",
     width: 48,

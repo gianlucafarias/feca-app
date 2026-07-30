@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { Redirect, router } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
@@ -215,7 +215,7 @@ export default function NewGroupScreen() {
             <Text style={styles.planSettingsTitle}>Visibilidad</Text>
             <Text style={styles.planSettingsHint}>
               Público: tus seguidores pueden ver el plan. Privado: solo quienes
-              invités o quien tenga el código.
+              invitas o quien tenga el código.
             </Text>
             <View style={styles.planChipRow}>
               <Pressable
@@ -392,7 +392,7 @@ export default function NewGroupScreen() {
           >
             <Text style={styles.title}>Invitar amigos</Text>
             <Text style={styles.membersHint}>
-              Es opcional: podés elegir gente ahora o crear el plan sin invitados y sumar
+              Es opcional: puedes elegir gente ahora o crear el plan sin invitados y sumar
               amigos más tarde desde el plan.
             </Text>
             {selectedMemberIds.length > 0 ? (
@@ -410,6 +410,9 @@ export default function NewGroupScreen() {
               value={friendSearch}
             />
             <ScrollView
+              alwaysBounceVertical={false}
+              bounces={false}
+              overScrollMode="never"
               contentContainerStyle={{
                 flexGrow: 1,
                 paddingBottom:
@@ -424,7 +427,7 @@ export default function NewGroupScreen() {
               {filteredFriends.length === 0 ? (
                 <Text style={styles.emptyFriends}>
                   {friends.length === 0
-                    ? "Todavía no tenés amigos en feca. Podés crear el plan igual y compartir el código cuando quieras."
+                    ? "Todavía no tienes amigos en feca. Puedes crear el plan igual y compartir el código cuando quieras."
                     : "No encontramos coincidencias con la búsqueda."}
                 </Text>
               ) : (

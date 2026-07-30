@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { Image } from "expo-image";
 import { router } from "expo-router";
 import { Pressable, StyleSheet, Text, View } from "react-native";
@@ -70,6 +70,7 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   image: {
+    ...fecaTheme.outlines.photoOnLightUi,
     height: 160,
     width: "100%",
   },
@@ -103,6 +104,7 @@ const styles = StyleSheet.create({
   },
   savedCount: {
     ...fecaTheme.typography.meta,
+    ...fecaTheme.typography.tabularNums,
     color: fecaTheme.colors.muted,
     fontSize: 12,
   },

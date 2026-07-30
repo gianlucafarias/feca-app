@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { router, type Href } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
@@ -8,7 +8,6 @@ import {
   RefreshControl,
   ScrollView,
   StyleSheet,
-  Switch,
   Text,
   View,
 } from "react-native";
@@ -22,7 +21,6 @@ import { RatingDistributionBars } from "@/components/profile/rating-distribution
 import { PageBackground } from "@/components/ui/page-background";
 import { paddingBottomWithFloatingTabBar } from "@/components/ui/screen-padding";
 import { TabScreenHeader } from "@/components/ui/tab-screen-header";
-import { patchMyEditor } from "@/lib/api/me-editor";
 import { fetchMyDiaries } from "@/lib/api/diaries";
 import { fetchMyFriends } from "@/lib/api/friends";
 import { fetchMe } from "@/lib/api/me";
@@ -50,10 +48,9 @@ function openPlaceFromSummary(place: Place) {
 
 export default function ProfileScreen() {
   const insets = useSafeAreaInsets();
-  const { session, signOut, syncMeFromServer } = useAuth();
+  const { session, signOut } = useAuth();
   const { unreadCount } = useUnreadNotifications();
   const [isSigningOut, setIsSigningOut] = useState(false);
-  const [editorToggleBusy, setEditorToggleBusy] = useState(false);
 
   const [meUser, setMeUser] = useState<ApiMeUser | null>(null);
   const [apiVisits, setApiVisits] = useState<Visit[]>([]);
@@ -160,6 +157,7 @@ export default function ProfileScreen() {
   const city = meUser?.city ?? session?.user.city ?? "";
   const neighborhood = "";
   const bio = meUser?.bio?.trim() ?? "";
+  const isAdmin = Boolean(session?.user.isAdmin ?? meUser?.isAdmin);
 
   const visitsToShow = session?.accessToken ? apiVisits : [];
 
@@ -220,11 +218,14 @@ export default function ProfileScreen() {
   return (
     <PageBackground>
       <ScrollView
+        alwaysBounceVertical
+        bounces
         contentContainerStyle={[
           styles.content,
           { paddingBottom: paddingBottomWithFloatingTabBar(insets.bottom) },
         ]}
         contentInsetAdjustmentBehavior="never"
+        overScrollMode="auto"
         refreshControl={
           <RefreshControl
             onRefresh={() => void loadProfile()}
@@ -288,45 +289,35 @@ export default function ProfileScreen() {
           </Pressable>
         ) : null}
 
-        {session?.accessToken ? (
-          <View style={styles.editorPreviewCard}>
-            <View style={styles.editorPreviewTextCol}>
-              <Text style={styles.editorPreviewTitle}>Soy editor (preview)</Text>
-              <Text style={styles.editorPreviewMeta}>
-                Activá esto para probar el carrusel de guías en inicio. Luego lo
-                limitaremos con permisos de admin.
-              </Text>
-            </View>
-            <Switch
-              disabled={editorToggleBusy}
-              ios_backgroundColor={fecaTheme.surfaces.container}
-              onValueChange={(next) => {
-                void (async () => {
-                  if (!session?.accessToken) {
-                    return;
-                  }
-                  setEditorToggleBusy(true);
-                  try {
-                    await patchMyEditor(session.accessToken, next);
-                    await syncMeFromServer();
-                    await loadProfile();
-                  } catch {
-                    Alert.alert(
-                      "No se pudo actualizar",
-                      "Reintentá o comprobá tu conexión con el servidor.",
-                    );
-                  } finally {
-                    setEditorToggleBusy(false);
-                  }
-                })();
-              }}
-              thumbColor={fecaTheme.surfaces.lowest}
-              trackColor={{
-                false: fecaTheme.colors.outlineVariantBase,
-                true: fecaTheme.colors.primary,
-              }}
-              value={Boolean(session.user.isEditor ?? meUser?.isEditor)}
-            />
+        {session?.accessToken && isAdmin ? (
+          <View style={styles.previewPanel}>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => router.push("/admin/curations")}
+              style={({ pressed }) => [
+                styles.adminLinkRow,
+                pressed && styles.adminLinkRowPressed,
+              ]}
+            >
+              <View style={styles.editProfileRowLeft}>
+                <Ionicons
+                  color={fecaTheme.colors.primary}
+                  name="sparkles-outline"
+                  size={22}
+                />
+                <View>
+                  <Text style={styles.editProfileTitle}>Curación de lugares</Text>
+                  <Text style={styles.editProfileMeta}>
+                    Boost, picks y vencimientos para el carrusel Cerca
+                  </Text>
+                </View>
+              </View>
+              <Ionicons
+                color={fecaTheme.colors.muted}
+                name="chevron-forward"
+                size={20}
+              />
+            </Pressable>
           </View>
         ) : null}
 
@@ -415,7 +406,7 @@ export default function ProfileScreen() {
               <View>
                 <Text style={styles.tasteRowTitle}>Preferencias para recomendaciones</Text>
                 <Text style={styles.tasteRowMeta}>
-                  Cuándo salís, con quién y qué priorizás — no es público
+                  Cuándo sales, con quién y qué priorizas — no es público
                 </Text>
               </View>
             </View>
@@ -464,7 +455,7 @@ export default function ProfileScreen() {
             </View>
           ) : visitsFetchFailed ? (
             <EmptyState
-              description="Reintentá más tarde o comprobá tu conexión."
+              description="Reintenta más tarde o comprueba tu conexión."
               icon="cloud-offline-outline"
               title="No se pudieron cargar las visitas"
             />
@@ -669,34 +660,21 @@ const styles = StyleSheet.create({
     color: fecaTheme.colors.muted,
     marginTop: 2,
   },
-  editorPreviewCard: {
-    alignItems: "center",
-    alignSelf: "stretch",
-    backgroundColor: fecaTheme.surfaces.high,
-    borderColor: fecaTheme.colors.outlineVariant,
-    borderRadius: fecaTheme.radii.lg,
-    borderWidth: 1,
-    flexDirection: "row",
-    gap: fecaTheme.spacing.md,
+  previewPanel: {
+    gap: fecaTheme.spacing.sm,
     marginBottom: fecaTheme.spacing.lg,
+  },
+  adminLinkRow: {
+    alignItems: "center",
+    backgroundColor: fecaTheme.surfaces.low,
+    borderRadius: fecaTheme.radii.lg,
+    flexDirection: "row",
+    justifyContent: "space-between",
     paddingHorizontal: fecaTheme.spacing.lg,
     paddingVertical: fecaTheme.spacing.md,
   },
-  editorPreviewTextCol: {
-    flex: 1,
-    flexShrink: 1,
-    gap: 4,
-  },
-  editorPreviewTitle: {
-    ...fecaTheme.typography.bodyStrong,
-    color: fecaTheme.colors.onSurface,
-    fontSize: 15,
-  },
-  editorPreviewMeta: {
-    ...fecaTheme.typography.meta,
-    color: fecaTheme.colors.muted,
-    fontSize: 12,
-    lineHeight: 17,
+  adminLinkRowPressed: {
+    opacity: 0.92,
   },
   section: {
     gap: fecaTheme.spacing.lg,

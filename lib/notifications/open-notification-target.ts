@@ -1,28 +1,16 @@
-import * as Linking from "expo-linking";
 import { router, type Href } from "expo-router";
 
 import type { ApiNotification } from "@/types/api";
+import { normalizeNotificationDeepLink } from "./notification-deep-link";
 
 export function openNotificationDeepLink(deepLink?: string | null) {
-  const normalized = deepLink?.trim();
+  const normalized = normalizeNotificationDeepLink(deepLink);
   if (!normalized) {
     return false;
   }
 
-  if (normalized.startsWith("/")) {
-    router.push(normalized as Href);
-    return true;
-  }
-
-  if (
-    normalized.startsWith("http://") ||
-    normalized.startsWith("https://")
-  ) {
-    void Linking.openURL(normalized);
-    return true;
-  }
-
-  return false;
+  router.push(normalized as Href);
+  return true;
 }
 
 export function openApiNotification(notification: ApiNotification) {

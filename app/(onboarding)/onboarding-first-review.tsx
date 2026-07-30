@@ -1,28 +1,14 @@
 import { Redirect, router } from "expo-router";
-import { useCallback, useEffect, useState } from "react";
-import {
-  Alert,
-  KeyboardAvoidingView,
-  LayoutAnimation,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  UIManager,
-  View,
-} from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Alert, LayoutAnimation, Platform, StyleSheet, Text, UIManager, View } from "react-native";
 
+import { OnboardingShell } from "@/components/onboarding/onboarding-shell";
 import { VisitVisitedAtField } from "@/components/visit/visit-visited-at-field";
 import { WriteReviewEditorial } from "@/components/visit/write-review-editorial";
 import { GradientButton } from "@/components/ui/gradient-button";
-import { OnboardingProgressBar } from "@/components/ui/onboarding-progress-bar";
-import { PageBackground } from "@/components/ui/page-background";
-import { paddingBottomStackScreen } from "@/components/ui/screen-padding";
-import { StackScreenHeader } from "@/components/ui/stack-screen-header";
 import { TextLinkButton } from "@/components/ui/text-link-button";
 import { useOnboardingBack } from "@/hooks/use-onboarding-back";
+import { useVisitPlaceTags } from "@/hooks/use-visit-place-tags";
 import { resolveGooglePlace } from "@/lib/api/places";
 import { createVisitApi } from "@/lib/api/visits";
 import {
@@ -30,53 +16,51 @@ import {
   readOnboardingPendingPlaces,
   type OnboardingPendingPlace,
 } from "@/lib/auth/onboarding-pending-places-storage";
-import { useKeyboardBottomInset } from "@/hooks/use-keyboard-bottom-inset";
 import { toVisitYyyyMmDd } from "@/lib/format";
+import { createEmptyRichVisitDraft } from "@/lib/visit/empty-rich-draft";
 import { useAuth } from "@/providers/auth-provider";
-import { fecaTheme, outlineGhost } from "@/theme/feca";
+import { fecaTheme } from "@/theme/feca";
 import type { PlaceCategory, RichVisitDraft } from "@/types/feca";
 
 const DEFAULT_TAGS: PlaceCategory[] = ["cafe"];
 
-const emptyRichDraft: RichVisitDraft = {
-  orderedItems: "",
-  wouldReturn: null,
-  noiseLevel: null,
-  wifiQuality: null,
-  waitLevel: null,
-  priceTier: null,
-  photoUris: [],
-  hasParking: null,
-  petFriendly: null,
-};
-
 type Phase = "loading" | "form" | "emptyChoice";
 
+type PlaceReviewDraft = {
+  rating: number;
+  note: string;
+  richDraft: RichVisitDraft;
+  visitedAt: string;
+};
+
+function createEmptyReviewDraft(): PlaceReviewDraft {
+  return {
+    rating: 4,
+    note: "",
+    richDraft: createEmptyRichVisitDraft(),
+    visitedAt: toVisitYyyyMmDd(new Date()),
+  };
+}
+
 export default function OnboardingFirstReviewScreen() {
-  const insets = useSafeAreaInsets();
-  const keyboardInset = useKeyboardBottomInset();
-  const { session, finishExtendedOnboarding, syncMeFromServer } = useAuth();
+  const { session, setExtendedOnboardingStep } = useAuth();
   const goBack = useOnboardingBack();
   const [places, setPlaces] = useState<OnboardingPendingPlace[]>([]);
+  const [drafts, setDrafts] = useState<PlaceReviewDraft[]>([]);
   const [reviewIndex, setReviewIndex] = useState(0);
-  const [rating, setRating] = useState(4);
-  const [note, setNote] = useState("");
-  const [richDraft, setRichDraft] = useState<RichVisitDraft>(emptyRichDraft);
   const [isSaving, setIsSaving] = useState(false);
   const [phase, setPhase] = useState<Phase>("loading");
-  const [visitedAt, setVisitedAt] = useState(() => toVisitYyyyMmDd(new Date()));
+
+  const goToFollowStep = useCallback(async () => {
+    await setExtendedOnboardingStep("social");
+    router.replace("/(onboarding)/onboarding-follow-suggestions");
+  }, [setExtendedOnboardingStep]);
 
   useEffect(() => {
-    if (UIManager.setLayoutAnimationEnabledExperimental) {
+    if (Platform.OS === "android" && UIManager.setLayoutAnimationEnabledExperimental) {
       UIManager.setLayoutAnimationEnabledExperimental(true);
     }
   }, []);
-
-  const exitToApp = useCallback(async () => {
-    await finishExtendedOnboarding();
-    await syncMeFromServer();
-    router.replace("/(tabs)");
-  }, [finishExtendedOnboarding, syncMeFromServer]);
 
   useEffect(() => {
     if (!session?.user.id) {
@@ -89,6 +73,8 @@ export default function OnboardingFirstReviewScreen() {
       }
       if (list.length >= 1 && list.length <= 3) {
         setPlaces(list);
+        setDrafts(list.map(() => createEmptyReviewDraft()));
+        setReviewIndex(0);
         setPhase("form");
         return;
       }
@@ -103,80 +89,134 @@ export default function OnboardingFirstReviewScreen() {
     if (session?.user.id) {
       await clearOnboardingPendingPlaces(session.user.id);
     }
-    await exitToApp();
-  }, [exitToApp, session?.user.id]);
+    await goToFollowStep();
+  }, [goToFollowStep, session?.user.id]);
 
+  const isMultiPlace = places.length > 1;
+  const isLastPlace = reviewIndex >= places.length - 1;
   const selected = places[reviewIndex];
+  const currentDraft = drafts[reviewIndex];
+  const draftsReady =
+    places.length >= 1 && drafts.length === places.length && Boolean(currentDraft);
+  const placeKey = selected?.googlePlaceId;
+  const { addCustomTag, availableTags } = useVisitPlaceTags({
+    accessToken: session?.accessToken,
+    placeKey,
+    userId: session?.user.id,
+  });
+
+  const patchCurrentDraft = useCallback(
+    (partial: Partial<PlaceReviewDraft>) => {
+      setDrafts((prev) =>
+        prev.map((draft, index) =>
+          index === reviewIndex ? { ...draft, ...partial } : draft,
+        ),
+      );
+    },
+    [reviewIndex],
+  );
+
+  const selectReviewIndex = useCallback((index: number) => {
+    if (index < 0 || index >= places.length) {
+      return;
+    }
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    setReviewIndex(index);
+  }, [places.length]);
+
+  const handleContinue = useCallback(() => {
+    if (!isMultiPlace || isLastPlace) {
+      return;
+    }
+    selectReviewIndex(reviewIndex + 1);
+  }, [isLastPlace, isMultiPlace, reviewIndex, selectReviewIndex]);
 
   const handlePublish = useCallback(async () => {
     if (!session?.accessToken || !session.user.id || places.length < 1) {
       return;
     }
-    const trimmed = note.trim();
-
-    const ordered: OnboardingPendingPlace[] = [
-      places[reviewIndex],
-      ...places.filter((_, i) => i !== reviewIndex),
-    ];
 
     setIsSaving(true);
     try {
       const token = session.accessToken;
 
-      for (let i = 0; i < ordered.length; i += 1) {
-        const p = ordered[i];
-        const resolved = await resolveGooglePlace(token, p.googlePlaceId, {
+      for (let i = 0; i < places.length; i += 1) {
+        const place = places[i];
+        const draft = drafts[i] ?? createEmptyReviewDraft();
+        const trimmedNote = draft.note.trim();
+        const resolved = await resolveGooglePlace(token, place.googlePlaceId, {
           origin: "onboarding_first_review",
         });
-        if (i === 0) {
-          await createVisitApi(token, {
-            placeId: resolved.id,
-            rating,
-            note: trimmed.length > 0 ? trimmed : "",
-            tags: DEFAULT_TAGS,
-            visitedAt,
-            orderedItems: richDraft.orderedItems.trim() || undefined,
-            wouldReturn: richDraft.wouldReturn ?? undefined,
-            noiseLevel: richDraft.noiseLevel ?? undefined,
-            wifiQuality: richDraft.wifiQuality ?? undefined,
-            waitLevel: richDraft.waitLevel ?? undefined,
-            priceTier: richDraft.priceTier ?? undefined,
-            photoUrls: richDraft.photoUris,
-            hasParking: richDraft.hasParking === true ? true : undefined,
-            petFriendly: richDraft.petFriendly === true ? true : undefined,
-          });
-        } else {
-          await createVisitApi(token, {
-            placeId: resolved.id,
-            rating: 4,
-            note: "",
-            tags: DEFAULT_TAGS,
-            visitedAt,
-          });
-        }
+
+        await createVisitApi(token, {
+          placeId: resolved.id,
+          rating: draft.rating,
+          note: trimmedNote.length > 0 ? trimmedNote : "",
+          tags: DEFAULT_TAGS,
+          visitedAt: draft.visitedAt,
+          orderedItems: draft.richDraft.orderedItems.trim() || undefined,
+          wouldReturn: draft.richDraft.wouldReturn ?? undefined,
+          noiseLevel: draft.richDraft.noiseLevel ?? undefined,
+          wifiQuality: draft.richDraft.wifiQuality ?? undefined,
+          waitLevel: draft.richDraft.waitLevel ?? undefined,
+          priceTier: draft.richDraft.priceTier ?? undefined,
+          photoUrls: draft.richDraft.photoUris,
+          hasParking: draft.richDraft.hasParking === true ? true : undefined,
+          petFriendly: draft.richDraft.petFriendly === true ? true : undefined,
+          placeDetailTags:
+            draft.richDraft.customPlaceTags.length > 0
+              ? draft.richDraft.customPlaceTags
+              : undefined,
+        });
+
       }
 
       await clearOnboardingPendingPlaces(session.user.id);
-      await exitToApp();
+      await goToFollowStep();
     } catch (e) {
       Alert.alert(
         "No se pudieron guardar las visitas",
-        e instanceof Error ? e.message : "Revisá la conexión e intentá de nuevo.",
+        e instanceof Error ? e.message : "Revisa la conexión e inténtalo de nuevo.",
       );
     } finally {
       setIsSaving(false);
     }
-  }, [
-    exitToApp,
-    note,
-    places,
-    rating,
-    reviewIndex,
-    richDraft,
-    session?.accessToken,
-    session?.user.id,
-    visitedAt,
-  ]);
+  }, [drafts, goToFollowStep, places, session?.accessToken, session?.user.id]);
+
+  const handlePrimaryAction = useCallback(() => {
+    if (isMultiPlace && !isLastPlace) {
+      handleContinue();
+      return;
+    }
+    void handlePublish();
+  }, [handleContinue, handlePublish, isLastPlace, isMultiPlace]);
+
+  const primaryButtonLabel = useMemo(() => {
+    if (isSaving) {
+      return "Publicando…";
+    }
+    if (isMultiPlace) {
+      return isLastPlace ? "Publicar reseñas" : "Continuar";
+    }
+    return "Publicar reseña";
+  }, [isLastPlace, isMultiPlace, isSaving]);
+
+  const screenTitle = isMultiPlace ? "Escribe tus reseñas" : "Escribe tu primer reseña";
+
+  const placeSwitcher = useMemo(() => {
+    if (!isMultiPlace) {
+      return undefined;
+    }
+    return {
+      activeIndex: reviewIndex,
+      onSelectIndex: selectReviewIndex,
+      options: places.map((place) => ({
+        id: place.googlePlaceId,
+        label: place.name,
+        photoUrl: place.photoUrl,
+      })),
+    };
+  }, [isMultiPlace, places, reviewIndex, selectReviewIndex]);
 
   if (!session?.accessToken) {
     return <Redirect href="/(onboarding)/welcome" />;
@@ -184,216 +224,139 @@ export default function OnboardingFirstReviewScreen() {
 
   if (phase === "loading") {
     return (
-      <PageBackground>
+      <OnboardingShell onBack={goBack}>
         <View style={styles.centered}>
           <Text style={styles.muted}>Cargando…</Text>
         </View>
-      </PageBackground>
+      </OnboardingShell>
     );
   }
 
   if (phase === "emptyChoice") {
     return (
-      <PageBackground>
-        <StackScreenHeader title="Primera reseña" onPressBack={goBack} />
-        <View style={[styles.emptyBody, { paddingHorizontal: fecaTheme.spacing.xl }]}>
-          <OnboardingProgressBar />
-          <Text style={styles.question}>Reseña opcional</Text>
-          <Text style={styles.hint}>
-            No hay lugares guardados para este paso. Podés publicar visitas y reseñas cuando
-            quieras desde cada lugar o tu perfil.
-          </Text>
+      <OnboardingShell
+        onBack={goBack}
+        subtitle="Puedes publicar visitas y reseñas cuando quieras desde cada lugar o tu perfil."
+        title="Reseña opcional"
+        footer={
           <GradientButton label="Entrar a FECA" onPress={() => void onSkipReview()} />
-        </View>
-      </PageBackground>
+        }
+      >
+        <View />
+      </OnboardingShell>
     );
   }
 
-  if (!selected) {
+  if (!draftsReady || !selected || !currentDraft) {
     return (
-      <PageBackground>
+      <OnboardingShell onBack={goBack}>
         <View style={styles.centered}>
           <Text style={styles.muted}>Cargando…</Text>
         </View>
-      </PageBackground>
+      </OnboardingShell>
     );
   }
 
-  const othersCount = places.length - 1;
-  const reviewHint =
-    othersCount > 0
-      ? `Elegí cuál querés destacar (estrellas y texto son opcionales). Los otros ${othersCount} se guardan como visita breve; después podés ampliarlos desde tu perfil.`
-      : "Podés dejar solo la calificación o sumar una nota cuando quieras.";
-
   const writeReviewProps = {
+    availableCustomPlaceTags: availableTags,
     belowNoteSlot: (
-      <VisitVisitedAtField onChangeYyyyMmDd={setVisitedAt} valueYyyyMmDd={visitedAt} />
+      <VisitVisitedAtField
+        onChangeYyyyMmDd={(visitedAt) => patchCurrentDraft({ visitedAt })}
+        valueYyyyMmDd={currentDraft.visitedAt}
+      />
     ),
     isManualPlace: false,
     isSaving,
     manualAddress: "",
-    note,
+    note: currentDraft.note,
+    onAddCustomPlaceTag: addCustomTag,
     onBackFromDetails: goBack,
     onManualAddressChange: () => {},
-    onNoteChange: setNote,
+    onNoteChange: (note: string) => patchCurrentDraft({ note }),
     onPublish: () => void handlePublish(),
-    onRatingChange: setRating,
-    onRichDraftChange: setRichDraft,
+    onRatingChange: (rating: number) => patchCurrentDraft({ rating }),
+    onRichDraftChange: (richDraft: RichVisitDraft) => patchCurrentDraft({ richDraft }),
     placeAddress: selected.address,
     placeName: selected.name,
     placePhotoUrl: selected.photoUrl,
-    rating,
-    richDraft,
+    placeSwitcher,
+    rating: currentDraft.rating,
+    richDraft: currentDraft.richDraft,
     showEditPlace: false,
+    showInlineActions: false,
     onEditPlace: () => {},
   };
 
   return (
-    <PageBackground>
-      <StackScreenHeader title="Primera reseña" onPressBack={goBack} />
-      <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
-        keyboardVerticalOffset={insets.top + 8}
-        style={styles.flex}
-      >
-        <View style={styles.flex}>
-          <ScrollView
-            contentContainerStyle={[
-              styles.scroll,
-              {
-                paddingBottom: paddingBottomStackScreen(
-                  insets.bottom + keyboardInset + 100,
-                ),
-              },
-            ]}
-            keyboardDismissMode="on-drag"
-            keyboardShouldPersistTaps="handled"
-          >
-            <View style={styles.header}>
-              <OnboardingProgressBar />
-              <Text style={styles.question}>Reseña en detalle</Text>
-              <Text style={styles.hint}>{reviewHint}</Text>
-            </View>
-
-            <View style={styles.pickRow}>
-              {places.map((p, i) => (
-                <Pressable
-                  accessibilityRole="button"
-                  key={p.googlePlaceId}
-                  onPress={() => {
-                    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-                    setReviewIndex(i);
-                    setNote("");
-                    setRichDraft(emptyRichDraft);
-                    setRating(4);
-                  }}
-                  style={({ pressed }) => [
-                    styles.pickChip,
-                    i === reviewIndex && styles.pickChipActive,
-                    pressed && styles.pickChipPressed,
-                  ]}
-                >
-                  <Text
-                    numberOfLines={2}
-                    style={[styles.pickChipText, i === reviewIndex && styles.pickChipTextActive]}
-                  >
-                    {p.name}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
-
-            <WriteReviewEditorial {...writeReviewProps} />
-          </ScrollView>
-          <View
-            style={[
-              styles.footer,
-              {
-                paddingBottom: Math.max(insets.bottom, fecaTheme.spacing.md),
-                borderTopColor: outlineGhost,
-              },
-            ]}
-          >
-            <TextLinkButton label="Omitir sin publicar" onPress={() => void onSkipReview()} />
-          </View>
+    <OnboardingShell
+      bare
+      onBack={goBack}
+      scrollable={false}
+      footer={
+        <View style={styles.footer}>
+          <GradientButton
+            disabled={isSaving}
+            label={primaryButtonLabel}
+            onPress={handlePrimaryAction}
+          />
+          <TextLinkButton label="Omitir sin publicar" onPress={() => void onSkipReview()} />
         </View>
-      </KeyboardAvoidingView>
-    </PageBackground>
+      }
+    >
+      <View style={styles.content}>
+        <View style={styles.intro}>
+          <Text style={styles.title}>{screenTitle}</Text>
+          {isMultiPlace ? (
+            <Text style={styles.stepMeta}>
+              Lugar {reviewIndex + 1} de {places.length}
+            </Text>
+          ) : null}
+        </View>
+
+        <View style={styles.editorialWrap}>
+          <WriteReviewEditorial {...writeReviewProps} />
+        </View>
+      </View>
+    </OnboardingShell>
   );
 }
 
 const styles = StyleSheet.create({
-  flex: {
+  content: {
     flex: 1,
-  },
-  scroll: {
     gap: fecaTheme.spacing.lg,
-    paddingHorizontal: fecaTheme.spacing.lg,
-    paddingTop: fecaTheme.spacing.sm,
+    minHeight: 0,
   },
-  header: {
-    gap: fecaTheme.spacing.md,
+  intro: {
+    gap: fecaTheme.spacing.xs,
   },
-  question: {
-    ...fecaTheme.typography.display,
+  title: {
     color: fecaTheme.colors.onSurface,
+    fontFamily: "Newsreader_700Bold",
+    fontSize: 28,
+    lineHeight: 34,
   },
-  hint: {
-    ...fecaTheme.typography.body,
-    color: fecaTheme.colors.muted,
-  },
-  pickRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: fecaTheme.spacing.sm,
-  },
-  pickChip: {
-    backgroundColor: fecaTheme.surfaces.container,
-    borderColor: "transparent",
-    borderRadius: fecaTheme.radii.md,
-    borderWidth: 1,
-    flexGrow: 1,
-    flexShrink: 1,
-    minWidth: "28%",
-    paddingHorizontal: fecaTheme.spacing.sm,
-    paddingVertical: fecaTheme.spacing.md,
-  },
-  pickChipActive: {
-    borderColor: fecaTheme.colors.primary,
-    backgroundColor: fecaTheme.surfaces.high,
-  },
-  pickChipPressed: {
-    opacity: 0.9,
-  },
-  pickChipText: {
+  stepMeta: {
     ...fecaTheme.typography.meta,
     color: fecaTheme.colors.muted,
-    textAlign: "center",
-  },
-  pickChipTextActive: {
-    color: fecaTheme.colors.onSurface,
     fontFamily: "PlusJakartaSans_600SemiBold",
+  },
+  editorialWrap: {
+    flex: 1,
+    marginHorizontal: -fecaTheme.spacing.xl,
+    minHeight: 0,
+  },
+  footer: {
+    gap: fecaTheme.spacing.sm,
   },
   centered: {
     flex: 1,
     justifyContent: "center",
     padding: fecaTheme.spacing.xl,
   },
-  emptyBody: {
-    flex: 1,
-    gap: fecaTheme.spacing.lg,
-    justifyContent: "center",
-    paddingTop: fecaTheme.spacing.sm,
-  },
   muted: {
     ...fecaTheme.typography.body,
     color: fecaTheme.colors.muted,
     textAlign: "center",
-  },
-  footer: {
-    backgroundColor: fecaTheme.colors.background,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: fecaTheme.spacing.lg,
-    paddingTop: fecaTheme.spacing.sm,
   },
 });

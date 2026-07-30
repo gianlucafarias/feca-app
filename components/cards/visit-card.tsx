@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
@@ -275,7 +275,7 @@ const styles = StyleSheet.create({
     paddingTop: fecaTheme.spacing.md,
   },
   avatarPress: {
-    borderRadius: 999,
+    borderRadius: fecaTheme.radii.pill,
   },
   headerMeta: {
     flex: 1,
@@ -328,6 +328,7 @@ const styles = StyleSheet.create({
   },
   image: {
     ...StyleSheet.absoluteFillObject,
+    ...fecaTheme.outlines.photoOnLightUi,
     height: "100%",
     width: "100%",
   },

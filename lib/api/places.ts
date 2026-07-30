@@ -1,3 +1,4 @@
+import { normalizeOpeningChip } from "@/lib/places/format-opening-chip";
 import { normalizeFriendRowFromApi } from "@/lib/places/nearby-friend-rows";
 import { normalizePlaceDetail } from "@/lib/places/normalize-place-detail";
 import type { ApiStoredPlace } from "@/types/api";
@@ -9,6 +10,7 @@ import type {
 } from "@/types/places";
 
 import {
+  apiFetch,
   FECA_PLACES_ORIGIN_HEADER,
   getApiBaseUrl,
   parseError,
@@ -29,14 +31,44 @@ function mergeNearbySocialAliases(place: NearbyPlace): NearbyPlace {
         .map(normalizeFriendRowFromApi)
         .filter((row): row is NearbyPlaceFriendRow => row != null)
     : undefined;
-  if (socialChips === undefined && friendSocialRows === undefined) {
+  const viewerVisitReminderChip =
+    place.viewerVisitReminderChip ??
+    (typeof r.viewer_visit_reminder_chip === "string"
+      ? (r.viewer_visit_reminder_chip as string)
+      : undefined);
+  const fecaRecommendedBadge =
+    place.fecaRecommendedBadge ??
+    (typeof r.feca_recommended_badge === "string"
+      ? (r.feca_recommended_badge as string)
+      : undefined);
+  if (
+    socialChips === undefined &&
+    friendSocialRows === undefined &&
+    viewerVisitReminderChip === undefined &&
+    fecaRecommendedBadge === undefined
+  ) {
     return place;
   }
   return {
     ...place,
     ...(socialChips !== undefined ? { socialChips } : {}),
     ...(friendSocialRows !== undefined ? { friendSocialRows } : {}),
+    ...(viewerVisitReminderChip !== undefined ? { viewerVisitReminderChip } : {}),
+    ...(fecaRecommendedBadge !== undefined ? { fecaRecommendedBadge } : {}),
   };
+}
+
+function normalizeNearbyOpeningChip(place: NearbyPlace): NearbyPlace {
+  const raw = place.openingChip?.trim();
+  if (!raw) {
+    return place;
+  }
+  const next = normalizeOpeningChip(raw);
+  return next === raw ? place : { ...place, openingChip: next };
+}
+
+function normalizeNearbyPlace(place: NearbyPlace): NearbyPlace {
+  return normalizeNearbyOpeningChip(mergeNearbySocialAliases(place));
 }
 
 type NearbyPlacesParams = {
@@ -53,9 +85,14 @@ type NearbyPlacesParams = {
     | "home_network"
     | "home_nearby"
     | "home_open_now"
-    | "home_friends_liked";
+    | "home_friends_liked"
+    | "onboarding_past";
   /** P. ej. `Date.now()` al refrescar para reordenar sin invalidar caché de candidatos. */
   rotate?: number;
+  /** Ciudad activa del viewer; alinea curaciones admin con la ciudad mostrada. */
+  cityGooglePlaceId?: string;
+  /** Intent de explore: alinea pool Google + ranking (p. ej. `work_2h`). */
+  intent?: string;
   origin?: string;
   signal?: AbortSignal;
 };
@@ -109,7 +146,7 @@ export async function fetchPlacesAutocomplete(
     search.set("sessionToken", params.sessionToken.trim());
   }
 
-  const response = await fetch(
+  const response = await apiFetch(
     `${getApiBaseUrl()}/v1/places/autocomplete?${search.toString()}`,
     {
       headers: buildPlacesHeaders(accessToken, { origin: params.origin }),
@@ -133,6 +170,8 @@ export async function fetchNearbyPlaces({
   limit,
   variant,
   rotate,
+  intent,
+  cityGooglePlaceId,
   origin,
   signal,
 }: NearbyPlacesParams): Promise<NearbyPlace[]> {
@@ -142,15 +181,21 @@ export async function fetchNearbyPlaces({
     params.set("lng", String(lng));
   }
 
+  const trimmedCityGooglePlaceId = cityGooglePlaceId?.trim();
+  if (trimmedCityGooglePlaceId) {
+    params.set("cityGooglePlaceId", trimmedCityGooglePlaceId);
+  }
+
   if (query) params.set("query", query);
   if (type) params.set("type", type);
   if (variant) params.set("variant", variant);
+  if (intent?.trim()) params.set("intent", intent.trim());
   if (rotate != null && Number.isFinite(rotate) && rotate > 0) {
     params.set("rotate", String(Math.floor(rotate)));
   }
   params.set("limit", String(limit ?? 20));
 
-  const response = await fetch(
+  const response = await apiFetch(
     `${getApiBaseUrl()}/v1/places/nearby?${params.toString()}`,
     {
       headers: buildPlacesHeaders(accessToken, { origin }),
@@ -163,7 +208,7 @@ export async function fetchNearbyPlaces({
   }
 
   const payload = (await response.json()) as { places?: NearbyPlace[] };
-  return (payload.places ?? []).map(mergeNearbySocialAliases);
+  return (payload.places ?? []).map(normalizeNearbyPlace);
 }
 
 export async function fetchExploreContext(params: {
@@ -171,6 +216,7 @@ export async function fetchExploreContext(params: {
   intent: string;
   lat?: number;
   lng?: number;
+  cityGooglePlaceId?: string;
   limit?: number;
   origin?: string;
   signal?: AbortSignal;
@@ -188,9 +234,14 @@ export async function fetchExploreContext(params: {
     search.set("lng", String(params.lng));
   }
 
+  const trimmedCityGooglePlaceId = params.cityGooglePlaceId?.trim();
+  if (trimmedCityGooglePlaceId) {
+    search.set("cityGooglePlaceId", trimmedCityGooglePlaceId);
+  }
+
   search.set("limit", String(params.limit ?? 12));
 
-  const response = await fetch(
+  const response = await apiFetch(
     `${getApiBaseUrl()}/v1/explore/context?${search.toString()}`,
     {
       headers: buildPlacesHeaders(params.accessToken, { origin: params.origin }),
@@ -203,7 +254,7 @@ export async function fetchExploreContext(params: {
   }
 
   const payload = (await response.json()) as { places?: NearbyPlace[] };
-  return (payload.places ?? []).map(mergeNearbySocialAliases);
+  return (payload.places ?? []).map(normalizeNearbyPlace);
 }
 
 export async function fetchPlaceDetail(
@@ -211,7 +262,7 @@ export async function fetchPlaceDetail(
   accessToken: string,
   options?: { origin?: string; signal?: AbortSignal },
 ): Promise<PlaceDetail> {
-  const response = await fetch(
+  const response = await apiFetch(
     `${getApiBaseUrl()}/v1/places/${encodeURIComponent(googlePlaceId)}`,
     {
       headers: buildPlacesHeaders(accessToken, { origin: options?.origin }),
@@ -238,7 +289,7 @@ export async function resolveGooglePlace(
 ): Promise<ApiStoredPlace> {
   let response: Response;
   try {
-    response = await fetch(`${getApiBaseUrl()}/v1/places/resolve`, {
+    response = await apiFetch(`${getApiBaseUrl()}/v1/places/resolve`, {
       method: "POST",
       headers: buildPlacesHeaders(accessToken, {
         json: true,
@@ -277,7 +328,7 @@ export async function createManualPlaceApi(
   },
   options?: { origin?: string; signal?: AbortSignal },
 ): Promise<ApiStoredPlace> {
-  const response = await fetch(`${getApiBaseUrl()}/v1/places/manual`, {
+  const response = await apiFetch(`${getApiBaseUrl()}/v1/places/manual`, {
     method: "POST",
     headers: buildPlacesHeaders(accessToken, {
       json: true,

@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { AvatarBadge } from "@/components/ui/avatar-badge";
@@ -153,6 +153,7 @@ const styles = StyleSheet.create({
   },
   time: {
     ...fecaTheme.typography.meta,
+    ...fecaTheme.typography.tabularNums,
     color: fecaTheme.colors.muted,
     fontSize: 12,
   },
@@ -163,8 +164,8 @@ const styles = StyleSheet.create({
   },
   ratingText: {
     ...fecaTheme.typography.meta,
+    ...fecaTheme.typography.tabularNums,
     color: fecaTheme.colors.muted,
     fontSize: 13,
-    fontVariant: ["tabular-nums"],
   },
 });

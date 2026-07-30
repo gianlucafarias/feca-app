@@ -1,6 +1,6 @@
 import type { ApiUserPublic } from "@/types/api";
 
-import { getApiBaseUrl, parseError } from "./base";
+import { apiFetch, getApiBaseUrl, parseError } from "./base";
 
 type FriendsResponse = {
   friends: ApiUserPublic[];
@@ -95,7 +95,7 @@ export async function fetchMyFollowing(
   const qs = buildUserListQuery(params);
   const url = `${getApiBaseUrl()}/v1/me/following${qs ? `?${qs}` : ""}`;
 
-  const response = await fetch(url, {
+  const response = await apiFetch(url, {
     headers: { Authorization: `Bearer ${accessToken}` },
   });
 
@@ -107,47 +107,11 @@ export async function fetchMyFollowing(
   return normalizeUserList(raw);
 }
 
-/**
- * Listado para invitar a planes / UI “amigos”.
- * El contrato documentado es `GET /v1/me/friends`; si no existe en el servidor,
- * se usa `GET /v1/me/following` como respaldo.
- */
+/** Listado de personas seguidas para invitar a planes. */
 export async function fetchMyFriends(
   accessToken: string,
   params?: { q?: string; limit?: number; offset?: number },
 ): Promise<FriendsResponse> {
-  const qs = buildUserListQuery(params);
-  const base = `${getApiBaseUrl()}/v1/me/friends${qs ? `?${qs}` : ""}`;
-
-  const friendsRes = await fetch(base, {
-    headers: { Authorization: `Bearer ${accessToken}` },
-  });
-
-  if (friendsRes.ok) {
-    const raw = (await friendsRes.json()) as UserListPayload;
-    let { users, total } = normalizeUserList(raw);
-    if (users.length === 0) {
-      try {
-        const alt = await fetchMyFollowing(accessToken, params);
-        if (alt.users.length > 0) {
-          users = alt.users;
-          total = alt.total;
-        }
-      } catch {
-        /* mantener lista vacía */
-      }
-    }
-    return { friends: users, total };
-  }
-
-  if (
-    friendsRes.status === 404 ||
-    friendsRes.status === 405 ||
-    friendsRes.status === 501
-  ) {
-    const { users, total } = await fetchMyFollowing(accessToken, params);
-    return { friends: users, total };
-  }
-
-  throw new Error(await parseError(friendsRes));
+  const { users, total } = await fetchMyFollowing(accessToken, params);
+  return { friends: users, total };
 }

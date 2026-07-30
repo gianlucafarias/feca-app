@@ -1,6 +1,6 @@
 import type { ApiDiary } from "@/types/api";
 
-import { FECA_PLACES_ORIGIN_HEADER, getApiBaseUrl, parseError } from "./base";
+import { apiFetch, FECA_PLACES_ORIGIN_HEADER, getApiBaseUrl, parseError } from "./base";
 
 type DiariesListResponse = {
   diaries: ApiDiary[];
@@ -10,8 +10,6 @@ type DiariesListResponse = {
 export type SearchPublicDiariesResult = {
   diaries: ApiDiary[];
   total: number;
-  /** True si no existía `GET /v1/diaries/search` y se filtraron guías públicas propias. */
-  usedFallback: boolean;
 };
 
 type DiaryResponse = {
@@ -68,7 +66,7 @@ export async function createDiaryApi(
     payload.publishedAt = body.publishedAt;
   }
 
-  const response = await fetch(`${getApiBaseUrl()}/v1/diaries`, {
+  const response = await apiFetch(`${getApiBaseUrl()}/v1/diaries`, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${accessToken}`,
@@ -88,7 +86,7 @@ export async function createDiaryApi(
 export async function fetchMyDiaries(
   accessToken: string,
 ): Promise<DiariesListResponse> {
-  const response = await fetch(`${getApiBaseUrl()}/v1/me/diaries`, {
+  const response = await apiFetch(`${getApiBaseUrl()}/v1/me/diaries`, {
     headers: { Authorization: `Bearer ${accessToken}` },
   });
 
@@ -99,10 +97,7 @@ export async function fetchMyDiaries(
   return (await response.json()) as DiariesListResponse;
 }
 
-/**
- * Búsqueda de guías públicas. Usa `GET /v1/diaries/search` si está disponible;
- * si la ruta no existe (404/405/501), filtra en cliente las guías públicas de `fetchMyDiaries`.
- */
+/** Búsqueda global de guías públicas alineada con `GET /v1/diaries/search`. */
 export async function searchPublicDiaries(
   accessToken: string,
   params: { q: string; limit?: number },
@@ -111,14 +106,14 @@ export async function searchPublicDiaries(
   const limit = params.limit ?? 25;
 
   if (!q) {
-    return { diaries: [], total: 0, usedFallback: false };
+    return { diaries: [], total: 0 };
   }
 
   const search = new URLSearchParams();
   search.set("q", q);
   search.set("limit", String(limit));
 
-  const response = await fetch(
+  const response = await apiFetch(
     `${getApiBaseUrl()}/v1/diaries/search?${search.toString()}`,
     {
       headers: { Authorization: `Bearer ${accessToken}` },
@@ -131,42 +126,17 @@ export async function searchPublicDiaries(
     return {
       diaries,
       total: data.total ?? diaries.length,
-      usedFallback: false,
     };
   }
 
-  if (response.status === 404 || response.status === 405 || response.status === 501) {
-    return filterMyPublicDiariesByQuery(accessToken, q);
-  }
-
   throw new Error(await parseError(response));
-}
-
-async function filterMyPublicDiariesByQuery(
-  accessToken: string,
-  q: string,
-): Promise<SearchPublicDiariesResult> {
-  const res = await fetchMyDiaries(accessToken);
-  const qLower = q.toLowerCase();
-  const filtered = res.diaries.filter((d) => {
-    if (d.visibility !== "public") {
-      return false;
-    }
-    const hay = `${d.name} ${d.description ?? ""} ${d.intro ?? ""}`.toLowerCase();
-    return hay.includes(qLower);
-  });
-  return {
-    diaries: filtered,
-    total: filtered.length,
-    usedFallback: true,
-  };
 }
 
 export async function fetchUserDiaries(
   userId: string,
   accessToken: string,
 ): Promise<DiariesListResponse> {
-  const response = await fetch(
+  const response = await apiFetch(
     `${getApiBaseUrl()}/v1/users/${encodeURIComponent(userId)}/diaries`,
     {
       headers: { Authorization: `Bearer ${accessToken}` },
@@ -185,7 +155,7 @@ export async function updateDiaryApi(
   accessToken: string,
   body: UpdateDiaryBody,
 ): Promise<ApiDiary> {
-  const response = await fetch(
+  const response = await apiFetch(
     `${getApiBaseUrl()}/v1/diaries/${encodeURIComponent(diaryId)}`,
     {
       method: "PATCH",
@@ -209,7 +179,7 @@ export async function fetchDiary(
   diaryId: string,
   accessToken: string,
 ): Promise<ApiDiary> {
-  const response = await fetch(
+  const response = await apiFetch(
     `${getApiBaseUrl()}/v1/diaries/${encodeURIComponent(diaryId)}`,
     {
       headers: { Authorization: `Bearer ${accessToken}` },
@@ -238,7 +208,7 @@ export async function addPlaceToDiaryApi(
     headers[FECA_PLACES_ORIGIN_HEADER] = options.origin.trim();
   }
 
-  const response = await fetch(
+  const response = await apiFetch(
     `${getApiBaseUrl()}/v1/diaries/${encodeURIComponent(diaryId)}/places`,
     {
       method: "POST",

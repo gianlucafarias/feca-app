@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import * as Notifications from "expo-notifications";
 import { Redirect, router, type Href } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
@@ -28,7 +28,6 @@ import { useAuth } from "@/providers/auth-provider";
 import { fecaTheme } from "@/theme/feca";
 import type { GroupInvitePolicy } from "@/types/auth";
 
-const DANGER = "#B3261E";
 const USERNAME_RE = /^[a-z0-9-]{3,30}$/;
 
 export default function EditProfileScreen() {
@@ -128,7 +127,7 @@ export default function EditProfileScreen() {
       void updateProfile({ groupInvitePolicy: nextPolicy })
         .then(() => syncMeFromServer())
         .catch(() => {
-          Alert.alert("No se pudo guardar", "Proba de nuevo en unos segundos.");
+          Alert.alert("No se pudo guardar", "Prueba de nuevo en unos segundos.");
         })
         .finally(() => {
           setPlanInviteBusy(false);
@@ -167,7 +166,7 @@ export default function EditProfileScreen() {
             if (finalStatus !== "granted") {
               Alert.alert(
                 "Push desactivado",
-                "La inbox sigue activa y podes volver a intentarlo desde este perfil.",
+                "La bandeja de entrada sigue activa y puedes volver a intentarlo desde este perfil.",
               );
               return;
             }
@@ -180,7 +179,7 @@ export default function EditProfileScreen() {
           await syncMeFromServer();
         } catch {
           setPushEnabled(session?.user.pushEnabled !== false);
-          Alert.alert("No se pudo guardar", "Proba de nuevo en unos segundos.");
+          Alert.alert("No se pudo guardar", "Prueba de nuevo en unos segundos.");
         } finally {
           setPushBusy(false);
         }
@@ -199,14 +198,14 @@ export default function EditProfileScreen() {
     const nextBio = bio.trim();
 
     if (nextDisplayName.length === 0) {
-      Alert.alert("Nombre vacio", "Escribi como queres que te vean en FECA.");
+      Alert.alert("Nombre vacío", "Escribe cómo quieres que te vean en FECA.");
       return;
     }
 
     if (!USERNAME_RE.test(nextUsername)) {
       Alert.alert(
         "Usuario invalido",
-        "Entre 3 y 30 caracteres, solo letras minusculas, numeros y guiones.",
+        "Usa entre 3 y 30 caracteres: letras minúsculas, números y guiones.",
       );
       return;
     }
@@ -245,7 +244,7 @@ export default function EditProfileScreen() {
               } catch {
                 Alert.alert(
                   "No se pudo eliminar",
-                  "Comprueba la conexion o intenta cerrar sesion y volver a entrar.",
+                  "Comprueba la conexión o intenta cerrar sesión y volver a entrar.",
                 );
               } finally {
                 setDeleting(false);
@@ -282,6 +281,9 @@ export default function EditProfileScreen() {
         <StackScreenHeader title="Editar perfil" titleAlignment="leading" />
 
         <ScrollView
+          alwaysBounceVertical={false}
+          bounces={false}
+          overScrollMode="never"
           contentContainerStyle={[
             styles.scroll,
             { paddingBottom: paddingBottomStackScreen(insets.bottom) },
@@ -306,7 +308,7 @@ export default function EditProfileScreen() {
                   value={email}
                 />
                 <Text style={styles.fieldHint}>
-                  Lo usamos para iniciar sesion; no se puede cambiar desde la app.
+                  Lo usamos para iniciar sesión; no se puede cambiar desde la app.
                 </Text>
 
                 <FormField
@@ -360,7 +362,7 @@ export default function EditProfileScreen() {
                     </Pressable>
                   </View>
                   <Text style={styles.fieldHint}>
-                    Ciudad canonica: afecta busquedas, feed y recomendaciones cerca
+                    Ciudad canónica: afecta búsquedas, feed y recomendaciones cerca
                     tuyo.
                   </Text>
                 </View>
@@ -369,8 +371,8 @@ export default function EditProfileScreen() {
                   <View style={styles.cardTextCol}>
                     <Text style={styles.cardTitle}>Invitaciones a planes</Text>
                     <Text style={styles.cardBody}>
-                      Si esta activo, solo podes unirte por invitacion cuando quien
-                      invita es alguien que vos seguis.
+                      Si está activo, solo puedes unirte por invitación cuando quien
+                      invita es alguien que vos seguís.
                     </Text>
                   </View>
                   <Switch
@@ -392,7 +394,7 @@ export default function EditProfileScreen() {
                     <Text style={styles.cardTitle}>Notificaciones push</Text>
                     <Text style={styles.cardBody}>
                       La inbox sigue activa siempre. Este switch controla solo la
-                      entrega por push y puede reactivarse desde aca.
+                      entrega por push y puede reactivarse desde acá.
                     </Text>
                   </View>
                   <Switch
@@ -487,9 +489,9 @@ export default function EditProfileScreen() {
                   ]}
                 >
                   {deleting ? (
-                    <ActivityIndicator color={DANGER} size="small" />
+                    <ActivityIndicator color={fecaTheme.colors.danger} size="small" />
                   ) : (
-                    <Ionicons color={DANGER} name="trash-outline" size={20} />
+                    <Ionicons color={fecaTheme.colors.danger} name="trash-outline" size={20} />
                   )}
                   <Text style={styles.deleteLabel}>
                     {deleting ? "Eliminando..." : "Eliminar mi cuenta"}
@@ -640,7 +642,7 @@ const styles = StyleSheet.create({
   deleteBtn: {
     alignItems: "center",
     alignSelf: "flex-start",
-    borderColor: DANGER,
+    borderColor: fecaTheme.colors.danger,
     borderRadius: fecaTheme.radii.pill,
     borderWidth: 1,
     flexDirection: "row",
@@ -658,7 +660,7 @@ const styles = StyleSheet.create({
   },
   deleteLabel: {
     ...fecaTheme.typography.bodyStrong,
-    color: DANGER,
+    color: fecaTheme.colors.danger,
     fontSize: 15,
   },
 });

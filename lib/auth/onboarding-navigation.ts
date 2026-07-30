@@ -9,7 +9,7 @@ function pathSegment(pathname: string): string {
 
 /**
  * Paso actual (1-based) y total de pasos del onboarding unificado.
- * Son 6 pasos si hay onboarding extendido; si no, solo perfil + ciudad (2).
+ * Flujo extendido: usuario → ciudad → preferencias → lugares → reseña → seguir (6).
  */
 export function getOnboardingProgressState(
   session: AuthSession | null,
@@ -33,11 +33,11 @@ export function getOnboardingProgressState(
     index0 = 1;
   } else if (p.includes("onboarding-preferences")) {
     index0 = 2;
-  } else if (p.includes("onboarding-follow-suggestions")) {
-    index0 = 3;
   } else if (p.includes("onboarding-past-places")) {
-    index0 = 4;
+    index0 = 3;
   } else if (p.includes("onboarding-first-review")) {
+    index0 = 4;
+  } else if (p.includes("onboarding-follow-suggestions")) {
     index0 = 5;
   }
 
@@ -58,10 +58,10 @@ export function getPreviousOnboardingHref(pathname: string): Href | null {
     return "/(onboarding)/city";
   }
   if (p.includes("onboarding-follow-suggestions")) {
-    return "/(onboarding)/onboarding-preferences";
+    return "/(onboarding)/onboarding-first-review";
   }
   if (p.includes("onboarding-past-places")) {
-    return "/(onboarding)/onboarding-follow-suggestions";
+    return "/(onboarding)/onboarding-preferences";
   }
   if (p.includes("onboarding-first-review")) {
     return "/(onboarding)/onboarding-past-places";

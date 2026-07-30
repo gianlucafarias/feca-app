@@ -1,6 +1,6 @@
 import type { ApiUserPublic } from "@/types/api";
 
-import { getApiBaseUrl, parseError } from "./base";
+import { apiFetch, getApiBaseUrl, parseError } from "./base";
 
 type SuggestedUsersResponse = {
   users?: unknown[];
@@ -56,7 +56,7 @@ export async function fetchOnboardingSuggestedUsers(
   }
 
   const url = `${getApiBaseUrl()}/v1/onboarding/suggested-users?${params.toString()}`;
-  const response = await fetch(url, {
+  const response = await apiFetch(url, {
     headers: { Authorization: `Bearer ${accessToken}` },
   });
 

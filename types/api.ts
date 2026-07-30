@@ -47,6 +47,9 @@ export type ApiVisit = {
   waitLevel?: number | null;
   priceTier?: number | null;
   photoUrls?: string[] | null;
+  hasParking?: boolean | null;
+  petFriendly?: boolean | null;
+  placeDetailTags?: string[];
 };
 
 export type ApiFeedItem = {
@@ -72,6 +75,8 @@ export type CreateVisitPayload = {
   /** Campos extra opcionales (el servidor puede ignorarlos si aún no existen). */
   hasParking?: boolean;
   petFriendly?: boolean;
+  /** Tags personalizados «En el lugar» (persistencia local hoy; API extensible). */
+  placeDetailTags?: string[];
 };
 
 /** Preferencia para aceptar invitaciones a planes (PATCH /v1/me). */
@@ -88,6 +93,7 @@ export type ApiOutingPreferencesV1 = {
     | "weekday_evening"
     | "weekend_day"
     | "weekend_night"
+    | "flexible_schedule"
   )[];
   /** Varias opciones; el backend acepta también el campo viejo `typicalCompany` al guardar. */
   typicalCompanies?: ApiOutingCompany[];
@@ -113,6 +119,71 @@ export type ApiMeUser = ApiUserPublic & {
   outingPreferences?: ApiOutingPreferencesV1 | null;
   isAdmin?: boolean;
   isEditor?: boolean;
+};
+
+/** Ciudad canónica en FECA (selector admin). */
+export type ApiAdminCity = {
+  id: string;
+  googlePlaceId: string;
+  displayName: string;
+  name: string;
+  lat?: number;
+  lng?: number;
+};
+
+/** Curación editorial de lugares (solo API admin). Ver docs/admin-place-curations-spec.md */
+export type ApiPlaceCuration = {
+  id: string;
+  placeId: string;
+  cityId: string | null;
+  boostScore: number;
+  isCityPick: boolean;
+  showRecommendedBadge: boolean;
+  label: string | null;
+  active: boolean;
+  expiresAt: string | null;
+  isExpired: boolean;
+  createdById: string;
+  createdAt: string;
+  updatedAt: string;
+  cityName: string | null;
+  place: {
+    id: string;
+    name: string;
+    address: string;
+    googlePlaceId: string | null;
+    photoUrl: string | null;
+    hiddenFromApp?: boolean;
+  };
+};
+
+export type CreatePlaceCurationInput = {
+  placeId?: string;
+  googlePlaceId?: string;
+  cityId?: string;
+  boostScore?: number;
+  isCityPick?: boolean;
+  showRecommendedBadge?: boolean;
+  label?: string;
+  expiresAt?: string;
+  hiddenFromApp?: boolean;
+};
+
+export type UpdatePlaceCurationInput = {
+  cityId?: string | null;
+  boostScore?: number;
+  isCityPick?: boolean;
+  showRecommendedBadge?: boolean;
+  label?: string | null;
+  active?: boolean;
+  expiresAt?: string | null;
+  hiddenFromApp?: boolean;
+};
+
+export type SetPlaceVisibilityInput = {
+  placeId?: string;
+  googlePlaceId?: string;
+  hiddenFromApp: boolean;
 };
 
 /** Perfil público (GET /v1/users/:id): relación con el usuario autenticado. */

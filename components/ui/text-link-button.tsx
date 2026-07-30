@@ -9,7 +9,7 @@ type TextLinkButtonProps = {
 
 export function TextLinkButton({ label, onPress }: TextLinkButtonProps) {
   return (
-    <Pressable onPress={onPress} style={styles.container}>
+    <Pressable accessibilityRole="button" onPress={onPress} style={styles.container}>
       <Text style={styles.label}>{label}</Text>
     </Pressable>
   );
@@ -17,7 +17,11 @@ export function TextLinkButton({ label, onPress }: TextLinkButtonProps) {
 
 const styles = StyleSheet.create({
   container: {
+    alignItems: "center",
     alignSelf: "center",
+    justifyContent: "center",
+    minHeight: 44,
+    paddingHorizontal: fecaTheme.spacing.sm,
     paddingVertical: fecaTheme.spacing.sm,
   },
   label: {

@@ -28,8 +28,9 @@ export function useHomePlaceCarousels(options: {
   accessToken: string | undefined;
   lat?: number;
   lng?: number;
+  cityGooglePlaceId?: string;
 }) {
-  const { accessToken, lat, lng } = options;
+  const { accessToken, lat, lng, cityGooglePlaceId } = options;
   const [nearby, setNearby] = useState<SectionState>(emptySection);
   const [openNow, setOpenNow] = useState<SectionState>(emptySection);
   const [friends, setFriends] = useState<SectionState>(emptySection);
@@ -55,6 +56,7 @@ export function useHomePlaceCarousels(options: {
         accessToken,
         lat,
         lng,
+        cityGooglePlaceId,
         limit: SECTION_LIMIT,
         origin: "home_carousels" as const,
         ...rotateOpts,
@@ -82,7 +84,7 @@ export function useHomePlaceCarousels(options: {
         run("home_friends_liked", setFriends),
       ]);
     },
-    [accessToken, lat, lng],
+    [accessToken, cityGooglePlaceId, lat, lng],
   );
 
   useEffect(() => {

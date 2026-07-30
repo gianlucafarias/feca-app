@@ -1,10 +1,13 @@
 import { LinearGradient } from "expo-linear-gradient";
+import type { ReactNode } from "react";
 import {
   Pressable,
   StyleSheet,
   Text,
+  View,
   type PressableProps,
   type StyleProp,
+  type TextStyle,
   type ViewStyle,
 } from "react-native";
 
@@ -13,6 +16,9 @@ import { fecaTheme } from "@/theme/feca";
 type GradientButtonProps = Omit<PressableProps, "style"> & {
   label: string;
   style?: StyleProp<ViewStyle>;
+  disablePressScale?: boolean;
+  leading?: ReactNode;
+  labelStyle?: StyleProp<TextStyle>;
 };
 
 const disabledGradient = [
@@ -22,19 +28,24 @@ const disabledGradient = [
 
 export function GradientButton({
   disabled,
+  disablePressScale,
   label,
+  labelStyle,
+  leading,
   style,
   ...props
 }: GradientButtonProps) {
   return (
     <Pressable
+      accessibilityRole="button"
       {...props}
       disabled={disabled}
       style={({ pressed }) => [
         styles.outer,
         !disabled && fecaTheme.elevation.ambient,
         style,
-        pressed && styles.pressed,
+        pressed && !disabled && !disablePressScale && styles.pressed,
+        pressed && !disabled && disablePressScale && styles.pressedStatic,
       ]}
     >
       <LinearGradient
@@ -47,7 +58,12 @@ export function GradientButton({
         start={{ x: 0, y: 0 }}
         style={styles.gradient}
       >
-        <Text style={[styles.label, disabled && styles.labelDisabled]}>{label}</Text>
+        <View style={styles.content}>
+          {leading}
+          <Text style={[styles.label, labelStyle, disabled && styles.labelDisabled]}>
+            {label}
+          </Text>
+        </View>
       </LinearGradient>
     </Pressable>
   );
@@ -64,6 +80,12 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     paddingHorizontal: fecaTheme.spacing.xl,
   },
+  content: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: fecaTheme.spacing.sm,
+    justifyContent: "center",
+  },
   label: {
     ...fecaTheme.typography.bodyStrong,
     color: fecaTheme.colors.onPrimary,
@@ -74,6 +96,9 @@ const styles = StyleSheet.create({
   },
   pressed: {
     opacity: 0.88,
-    transform: [{ scale: 0.985 }],
+    transform: [{ scale: fecaTheme.interaction.pressScale }],
+  },
+  pressedStatic: {
+    opacity: 0.88,
   },
 });

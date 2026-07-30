@@ -1,6 +1,36 @@
-import { hasMeaningfulOutingPreferences } from "@/lib/auth/outing-preferences";
+import { hasCompleteOutingPreferencesForOnboarding } from "@/lib/auth/outing-preferences";
 import { hasCanonicalCity } from "@/lib/profile/canonical-city";
 import type { AuthSession, ExtendedOnboardingStep } from "@/types/auth";
+
+/**
+ * Activa el onboarding extendido si el perfil base está listo pero faltan
+ * preferencias de salida (p. ej. segundo login con `isNewUser: false`).
+ */
+export function ensureExtendedOnboardingSession(
+  session: AuthSession,
+): AuthSession {
+  if (getActiveExtendedOnboarding(session)) {
+    return session;
+  }
+
+  const user = session.user;
+  const hasIdentity =
+    Boolean(user.username.trim()) && Boolean(user.displayName.trim());
+
+  if (!hasIdentity || !hasCanonicalCity(user)) {
+    return session;
+  }
+
+  if (hasCompleteOutingPreferencesForOnboarding(user.outingPreferences)) {
+    return session;
+  }
+
+  return {
+    ...session,
+    extendedOnboarding: { active: true, step: "preferences" },
+    pendingExtendedOnboarding: { step: "preferences" },
+  };
+}
 
 export function getActiveExtendedOnboarding(
   session: AuthSession,
@@ -46,19 +76,22 @@ export function getOnboardingRouteForSession(
     return "/(onboarding)/city";
   }
 
+  const prefsOk = hasCompleteOutingPreferencesForOnboarding(user.outingPreferences);
   const ext = getActiveExtendedOnboarding(session);
+
   if (!ext) {
+    if (!prefsOk) {
+      return "/(onboarding)/onboarding-preferences";
+    }
     return null;
   }
-
-  const prefsOk = hasMeaningfulOutingPreferences(user.outingPreferences);
 
   switch (ext.step) {
     case "preferences": {
       if (!prefsOk) {
         return "/(onboarding)/onboarding-preferences";
       }
-      return "/(onboarding)/onboarding-follow-suggestions";
+      return "/(onboarding)/onboarding-past-places";
     }
     case "social": {
       return "/(onboarding)/onboarding-follow-suggestions";

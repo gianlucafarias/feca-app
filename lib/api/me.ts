@@ -1,6 +1,6 @@
 import type { ApiMeUser } from "@/types/api";
 
-import { getApiBaseUrl, parseError } from "./base";
+import { apiFetch, getApiBaseUrl, parseError } from "./base";
 
 type MeResponse = {
   user: ApiMeUser;
@@ -13,7 +13,7 @@ type MeResponse = {
 };
 
 export async function fetchMe(accessToken: string): Promise<ApiMeUser> {
-  const response = await fetch(`${getApiBaseUrl()}/v1/me`, {
+  const response = await apiFetch(`${getApiBaseUrl()}/v1/me`, {
     headers: { Authorization: `Bearer ${accessToken}` },
   });
 

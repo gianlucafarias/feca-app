@@ -8,7 +8,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { Chip } from "@/components/ui/chip";
+import { OnboardingMultiSelect } from "@/components/onboarding/onboarding-multi-select";
 import { PageBackground } from "@/components/ui/page-background";
 import { paddingBottomStackScreen } from "@/components/ui/screen-padding";
 import { StackScreenHeader } from "@/components/ui/stack-screen-header";
@@ -109,6 +109,9 @@ export default function TasteProfileScreen() {
   return (
     <PageBackground>
       <ScrollView
+        alwaysBounceVertical={false}
+        bounces={false}
+        overScrollMode="never"
         contentContainerStyle={[
           styles.content,
           { paddingBottom: paddingBottomStackScreen(insets.bottom, fecaTheme.spacing.xxxl) },
@@ -118,7 +121,7 @@ export default function TasteProfileScreen() {
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.headerBleed}>
-          <StackScreenHeader title="Tu gusto" />
+          <StackScreenHeader title="Tu gusto" titleAlignment="center" />
         </View>
 
         <Text style={styles.subtitle}>
@@ -126,16 +129,11 @@ export default function TasteProfileScreen() {
           porque ves si sus elecciones resuenan con las tuyas.
         </Text>
 
-        <View style={styles.chips}>
-          {options.map((opt) => (
-            <Chip
-              key={opt.id}
-              label={opt.label}
-              onPress={() => toggle(opt.id)}
-              selected={state.selectedIds.includes(opt.id)}
-            />
-          ))}
-        </View>
+        <OnboardingMultiSelect
+          onToggle={toggle}
+          options={options.map((opt) => ({ id: opt.id, label: opt.label }))}
+          selectedIds={state.selectedIds}
+        />
 
         <Text style={styles.footerHint}>
           No hace falta escribir reseñas largas: estas señales alimentan tu
@@ -166,11 +164,6 @@ const styles = StyleSheet.create({
     lineHeight: 22,
     marginBottom: fecaTheme.spacing.xl,
     marginTop: fecaTheme.spacing.sm,
-  },
-  chips: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: fecaTheme.spacing.sm,
   },
   footerHint: {
     ...fecaTheme.typography.meta,

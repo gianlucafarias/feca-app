@@ -1,22 +1,10 @@
 import { router } from "expo-router";
 import { useCallback, useState } from "react";
-import {
-  ActivityIndicator,
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 
+import { OnboardingShell } from "@/components/onboarding/onboarding-shell";
 import { FormField } from "@/components/ui/form-field";
 import { GradientButton } from "@/components/ui/gradient-button";
-import { OnboardingProgressBar } from "@/components/ui/onboarding-progress-bar";
-import { PageBackground } from "@/components/ui/page-background";
-import { StackScreenHeader } from "@/components/ui/stack-screen-header";
 import { TextLinkButton } from "@/components/ui/text-link-button";
 import {
   useCityLocationPicker,
@@ -31,8 +19,6 @@ import { useOnboarding } from "@/providers/onboarding-provider";
 import { fecaTheme } from "@/theme/feca";
 
 export default function CityScreen() {
-  const insets = useSafeAreaInsets();
-
   const { session, updateProfile } = useAuth();
   const { draft, resetDraft, updateDraft } = useOnboarding();
   const [isSaving, setIsSaving] = useState(false);
@@ -77,7 +63,6 @@ export default function CityScreen() {
     initialLat: draft.lat ?? session?.user.lat,
     initialLng: draft.lng ?? session?.user.lng,
     onDraftChange: onCityDraftChange,
-    /** Misma lógica que cambiar ciudad: evitar homónimos por sesgo regional al escribir. */
     locationBiasInAutocomplete: false,
   });
 
@@ -91,200 +76,145 @@ export default function CityScreen() {
     draft.username.trim() || session?.user.username || undefined;
   const fallbackDisplayName =
     draft.displayName.trim() || session?.user.displayName || undefined;
-  const scrollBottomPadding =
-    fecaTheme.spacing.xxxl + insets.bottom + fecaTheme.spacing.lg;
+
+  const saveCity = () => {
+    if (!isReady) {
+      return;
+    }
+
+    setIsSaving(true);
+    setSubmitError(null);
+
+    void resolveCoordinates()
+      .then(({ city, cityGooglePlaceId, displayName, lat, lng }) =>
+        updateProfile({
+          city,
+          cityGooglePlaceId,
+          displayName: fallbackDisplayName,
+          lat,
+          lng,
+          username: fallbackUsername,
+        }).then((nextSession) => ({
+          city,
+          cityGooglePlaceId,
+          displayName,
+          lat,
+          lng,
+          nextSession,
+        })),
+      )
+      .then(({ city, cityGooglePlaceId, displayName, lat, lng, nextSession }) =>
+        rememberCity({
+          label: displayName,
+          city,
+          cityGooglePlaceId,
+          lat,
+          lng,
+        }).then(() => nextSession),
+      )
+      .then(async (nextSession) => {
+        resetDraft();
+        const href = getOnboardingRouteForSession(nextSession) ?? "/(tabs)";
+        if (href === "/(tabs)") {
+          router.replace(href);
+        } else {
+          router.push(href);
+        }
+      })
+      .catch((error) => {
+        const message =
+          error instanceof Error
+            ? error.message
+            : "No pudimos guardar. Revisa la conexión e inténtalo de nuevo.";
+        setSubmitError(message);
+      })
+      .finally(() => {
+        setIsSaving(false);
+      });
+  };
 
   return (
-    <PageBackground>
-      <StackScreenHeader title="Ciudad" onPressBack={goBack} />
-      <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
-        style={styles.keyboard}
-      >
-        <ScrollView
-          automaticallyAdjustKeyboardInsets
-          bounces={false}
-          contentContainerStyle={[
-            styles.scrollContent,
-            { paddingBottom: scrollBottomPadding },
-          ]}
-          keyboardDismissMode={
-            Platform.OS === "ios" ? "interactive" : "on-drag"
-          }
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
-          style={styles.scrollRoot}
-        >
-          <View style={styles.content}>
-            <View style={styles.header}>
-              <OnboardingProgressBar />
-              <Text style={styles.question}>Tu ciudad</Text>
-              <Text style={styles.hint}>
-                La usamos para mostrarte lugares cerca y ordenar lo que ves. Elegí la ciudad de la
-                lista para que coincida con el mapa.
-              </Text>
-            </View>
-
-            <View style={styles.form}>
-              <FormField
-                autoCapitalize="words"
-                autoCorrect={false}
-                label="Ciudad"
-                onBlur={setFieldBlur}
-                onChangeText={onChangeCityText}
-                onFocus={setFieldFocus}
-                placeholder="Montevideo, Buenos Aires, Córdoba..."
-                value={cityInput}
-              />
-              {cityApiEnabled ? (
-                <Text style={styles.placesHint}>
-                  Escribí unas letras y elegí una sugerencia de la lista.
-                </Text>
-              ) : (
-                <Text style={styles.placesHintMuted}>
-                  Iniciá sesión para buscar ciudades, o usá tu ubicación actual.
-                </Text>
-              )}
-              {suggestionsLoading ? (
-                <ActivityIndicator
-                  color={fecaTheme.colors.primary}
-                  style={styles.suggestionsSpinner}
-                />
-              ) : null}
-              {suggestionsError ? (
-                <Text style={styles.suggestionsError}>{suggestionsError}</Text>
-              ) : null}
-              {suggestions.length > 0 ? (
-                <View style={styles.suggestionsBox}>
-                  {suggestions.map((item) => (
-                    <Pressable
-                      accessibilityRole="button"
-                      key={item.cityGooglePlaceId}
-                      onPress={() => {
-                        void onPickCitySuggestion(item);
-                      }}
-                      style={({ pressed }) => [
-                        styles.suggestionRow,
-                        pressed && styles.suggestionRowPressed,
-                      ]}
-                    >
-                      <Text style={styles.suggestionText}>{item.displayName}</Text>
-                    </Pressable>
-                  ))}
-                </View>
-              ) : null}
-              <TextLinkButton
-                label={
-                  isLocating ? "Buscando tu ubicación…" : "Usar mi ubicación actual"
-                }
+    <OnboardingShell
+      kicker="Ubicación"
+      onBack={goBack}
+      subtitle="Elige tu ciudad de la lista para que los lugares cerca coincidan con el mapa."
+      title="¿Dónde estás?"
+      footer={
+        <View style={styles.footer}>
+          <GradientButton
+            disabled={!isReady || isSaving || isResolvingCity}
+            label={isSaving ? "Guardando…" : "Continuar"}
+            onPress={saveCity}
+          />
+          {submitError ? <Text style={styles.errorText}>{submitError}</Text> : null}
+          <TextLinkButton label="Atrás" onPress={goBack} />
+        </View>
+      }
+    >
+      <View style={styles.form}>
+        <FormField
+          autoCapitalize="words"
+          autoCorrect={false}
+          label="Ciudad"
+          onBlur={setFieldBlur}
+          onChangeText={onChangeCityText}
+          onFocus={setFieldFocus}
+          placeholder="Montevideo, Buenos Aires, Córdoba..."
+          value={cityInput}
+        />
+        {cityApiEnabled ? (
+          <Text style={styles.placesHint}>
+            Escribe unas letras y elige una sugerencia de la lista.
+          </Text>
+        ) : (
+          <Text style={styles.placesHintMuted}>
+            Inicia sesión para buscar ciudades, o usa tu ubicación actual.
+          </Text>
+        )}
+        {suggestionsLoading ? (
+          <ActivityIndicator
+            color={fecaTheme.colors.primary}
+            style={styles.suggestionsSpinner}
+          />
+        ) : null}
+        {suggestionsError ? (
+          <Text style={styles.suggestionsError}>{suggestionsError}</Text>
+        ) : null}
+        {suggestions.length > 0 ? (
+          <View style={styles.suggestionsBox}>
+            {suggestions.map((item) => (
+              <Pressable
+                accessibilityRole="button"
+                key={item.cityGooglePlaceId}
                 onPress={() => {
-                  if (!isLocating) {
-                    void fillFromCurrentLocation();
-                  }
+                  void onPickCitySuggestion(item);
                 }}
-              />
-            
-            </View>
-
-            <View style={styles.actions}>
-              <GradientButton
-                disabled={!isReady || isSaving || isResolvingCity}
-                label={isSaving ? "Guardando…" : "Continuar"}
-                onPress={() => {
-                  if (!isReady) {
-                    return;
-                  }
-
-                  setIsSaving(true);
-                  setSubmitError(null);
-
-                  void resolveCoordinates()
-                    .then(({ city, cityGooglePlaceId, displayName, lat, lng }) =>
-                      updateProfile({
-                        city,
-                        cityGooglePlaceId,
-                        displayName: fallbackDisplayName,
-                        lat,
-                        lng,
-                        username: fallbackUsername,
-                      }).then((nextSession) => ({
-                        city,
-                        cityGooglePlaceId,
-                        displayName,
-                        lat,
-                        lng,
-                        nextSession,
-                      })),
-                    )
-                    .then(({ city, cityGooglePlaceId, displayName, lat, lng, nextSession }) =>
-                      rememberCity({
-                        label: displayName,
-                        city,
-                        cityGooglePlaceId,
-                        lat,
-                        lng,
-                      }).then(() => nextSession),
-                    )
-                    .then(async (nextSession) => {
-                      resetDraft();
-                      const href =
-                        getOnboardingRouteForSession(nextSession) ?? "/(tabs)";
-                      if (href === "/(tabs)") {
-                        router.replace(href);
-                      } else {
-                        router.push(href);
-                      }
-                    })
-                    .catch((error) => {
-                      const message =
-                        error instanceof Error
-                          ? error.message
-                          : "No pudimos guardar. Revisá la conexión e intentá de nuevo.";
-                      setSubmitError(message);
-                    })
-                    .finally(() => {
-                      setIsSaving(false);
-                    });
-                }}
-              />
-              {submitError ? (
-                <Text style={styles.errorText}>{submitError}</Text>
-              ) : null}
-              <TextLinkButton label="Atrás" onPress={goBack} />
-            </View>
+                style={({ pressed }) => [
+                  styles.suggestionRow,
+                  pressed && styles.suggestionRowPressed,
+                ]}
+              >
+                <Text style={styles.suggestionText}>{item.displayName}</Text>
+              </Pressable>
+            ))}
           </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </PageBackground>
+        ) : null}
+        <TextLinkButton
+          label={isLocating ? "Buscando tu ubicación…" : "Usar mi ubicación actual"}
+          onPress={() => {
+            if (!isLocating) {
+              void fillFromCurrentLocation();
+            }
+          }}
+        />
+      </View>
+    </OnboardingShell>
   );
 }
 
 const styles = StyleSheet.create({
-  keyboard: {
-    flex: 1,
-  },
-  scrollRoot: {
-    flex: 1,
-  },
-  scrollContent: {},
-  content: {
-    gap: fecaTheme.spacing.xxl,
-    paddingHorizontal: fecaTheme.spacing.xl,
-    paddingTop: fecaTheme.spacing.md,
-  },
-  header: {
-    gap: fecaTheme.spacing.md,
-  },
-  question: {
-    ...fecaTheme.typography.display,
-    color: fecaTheme.colors.onSurface,
-  },
-  hint: {
-    ...fecaTheme.typography.body,
-    color: fecaTheme.colors.muted,
-  },
   form: {
-    gap: fecaTheme.spacing.xs,
+    gap: fecaTheme.spacing.sm,
   },
   placesHint: {
     ...fecaTheme.typography.meta,
@@ -320,12 +250,8 @@ const styles = StyleSheet.create({
     ...fecaTheme.typography.body,
     color: fecaTheme.colors.onSurface,
   },
-  helperText: {
-    ...fecaTheme.typography.meta,
-    color: fecaTheme.colors.muted,
-  },
-  actions: {
-    gap: fecaTheme.spacing.md,
+  footer: {
+    gap: fecaTheme.spacing.sm,
   },
   errorText: {
     ...fecaTheme.typography.body,

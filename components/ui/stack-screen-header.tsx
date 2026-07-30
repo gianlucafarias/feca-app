@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
 import type { ReactNode } from "react";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
@@ -6,46 +6,106 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { fecaTheme } from "@/theme/feca";
 
+type HeaderGlassButtonProps = {
+  icon: keyof typeof Ionicons.glyphMap;
+  accessibilityLabel: string;
+  onPress: () => void;
+};
+
+/**
+ * Botón circular 40x40 con fondo `glassMedium`, para flotar sobre hero/foto.
+ * Es la misma pieza que usa el header con `variant="transparent"`; úsalo en
+ * pantallas con hero propio para no clonar estilos de botón back.
+ */
+export function HeaderGlassButton({
+  icon,
+  accessibilityLabel,
+  onPress,
+}: HeaderGlassButtonProps) {
+  return (
+    <Pressable
+      accessibilityLabel={accessibilityLabel}
+      accessibilityRole="button"
+      hitSlop={12}
+      onPress={onPress}
+      style={[styles.backBtn, styles.backBtnGlass]}
+    >
+      <Ionicons color={fecaTheme.colors.onSurface} name={icon} size={22} />
+    </Pressable>
+  );
+}
+
 type StackScreenHeaderProps = {
   title: string;
   onPressBack?: () => void;
-  /** Contenido a la derecha (p. ej. contador). Debe caber en ~40px o el título se trunca. */
+  /** Contenido a la derecha (p. ej. acción secundaria). */
   right?: ReactNode;
-  /** `center`: título centrado (notificaciones, guardados). `leading`: título a la izquierda (seguidos). */
+  /** `leading` (default): título junto al back. `center`: solo títulos cortos. */
   titleAlignment?: "center" | "leading";
+  /** Ícono del botón izquierdo: chevron (push) o close (modal). */
+  leadingIcon?: "back" | "close";
+  /** `transparent`: sin fondo sólido en el botón, para headers sobre hero/foto. */
+  variant?: "default" | "transparent";
+  /** `none`: para modales pageSheet de iOS que ya arrancan bajo el notch. */
+  topInset?: "safe-area" | "none";
 };
+
+const titleProps = Platform.select({
+  ios: {
+    adjustsFontSizeToFit: true,
+    minimumFontScale: 0.82,
+    numberOfLines: 1 as const,
+  },
+  default: {
+    numberOfLines: 1 as const,
+  },
+});
 
 export function StackScreenHeader({
   title,
   onPressBack = () => router.back(),
   right,
-  titleAlignment = "center",
+  titleAlignment = "leading",
+  leadingIcon = "back",
+  variant = "default",
+  topInset = "safe-area",
 }: StackScreenHeaderProps) {
   const insets = useSafeAreaInsets();
+  const paddingTop =
+    topInset === "none" ? fecaTheme.spacing.md : insets.top + 8;
 
-  const back = (
-    <Pressable
-      accessibilityLabel="Volver"
-      accessibilityRole="button"
-      hitSlop={8}
-      onPress={onPressBack}
-      style={styles.backBtn}
-    >
-      <Ionicons
-        color={fecaTheme.colors.onSurface}
-        name="chevron-back"
-        size={22}
+  const backLabel = leadingIcon === "close" ? "Cerrar" : "Volver";
+  const backIcon = leadingIcon === "close" ? "close" : "chevron-back";
+  const back =
+    variant === "transparent" ? (
+      <HeaderGlassButton
+        accessibilityLabel={backLabel}
+        icon={backIcon}
+        onPress={onPressBack}
       />
-    </Pressable>
-  );
+    ) : (
+      <Pressable
+        accessibilityLabel={backLabel}
+        accessibilityRole="button"
+        hitSlop={12}
+        onPress={onPressBack}
+        style={styles.backBtn}
+      >
+        <Ionicons
+          color={fecaTheme.colors.onSurface}
+          name={backIcon}
+          size={22}
+        />
+      </Pressable>
+    );
 
   return (
-    <View style={[styles.wrap, { paddingTop: insets.top + 8 }]}>
+    <View style={[styles.wrap, { paddingTop }]}>
       {titleAlignment === "leading" ? (
         <View style={styles.rowLeading}>
           {back}
           <Text
-            numberOfLines={1}
+            {...titleProps}
             style={styles.titleLeading}
             {...(Platform.OS === "android" ? { includeFontPadding: false } : {})}
           >
@@ -56,9 +116,9 @@ export function StackScreenHeader({
       ) : (
         <View style={styles.rowCenter}>
           <View style={styles.sideLeft}>{back}</View>
-          <View style={styles.titleAbs} pointerEvents="none">
+          <View style={styles.titleCenterWrap}>
             <Text
-              numberOfLines={1}
+              {...titleProps}
               style={styles.titleCenter}
               {...(Platform.OS === "android" ? { includeFontPadding: false } : {})}
             >
@@ -90,34 +150,41 @@ const styles = StyleSheet.create({
     minHeight: 40,
   },
   sideLeft: {
+    flexShrink: 0,
     zIndex: 1,
   },
   sideRight: {
     alignItems: "flex-end",
+    flexShrink: 0,
     justifyContent: "center",
+    maxWidth: "42%",
     minWidth: 40,
     zIndex: 1,
   },
-  titleAbs: {
-    ...StyleSheet.absoluteFillObject,
+  titleCenterWrap: {
     alignItems: "center",
+    flex: 1,
     justifyContent: "center",
-    paddingHorizontal: 96,
+    minWidth: 0,
+    paddingHorizontal: fecaTheme.spacing.xs,
   },
   titleCenter: {
-    ...fecaTheme.typography.headline,
+    ...fecaTheme.typography.title,
     color: fecaTheme.colors.onSurface,
     textAlign: "center",
+    width: "100%",
   },
   titleLeading: {
-    ...fecaTheme.typography.headline,
+    ...fecaTheme.typography.title,
     color: fecaTheme.colors.onSurface,
     flex: 1,
     minWidth: 0,
   },
   rightLeading: {
     alignItems: "flex-end",
+    flexShrink: 0,
     justifyContent: "center",
+    maxWidth: "42%",
     minWidth: 40,
   },
   rightSpacer: {
@@ -131,5 +198,8 @@ const styles = StyleSheet.create({
     height: 40,
     justifyContent: "center",
     width: 40,
+  },
+  backBtnGlass: {
+    backgroundColor: fecaTheme.colors.glassMedium,
   },
 });

@@ -1,6 +1,6 @@
 import type { ApiSavedPlaceRow } from "@/types/api";
 
-import { getApiBaseUrl, parseError } from "./base";
+import { apiFetch, getApiBaseUrl, parseError } from "./base";
 
 type SavedFlagResponse = {
   saved: boolean;
@@ -21,7 +21,7 @@ export async function fetchMySavedPlaces(
   const qs = search.toString();
   const url = `${getApiBaseUrl()}/v1/me/saved${qs ? `?${qs}` : ""}`;
 
-  const response = await fetch(url, {
+  const response = await apiFetch(url, {
     headers: { Authorization: `Bearer ${accessToken}` },
   });
 
@@ -36,7 +36,7 @@ export async function fetchPlaceSaved(
   googlePlaceId: string,
   accessToken: string,
 ): Promise<boolean> {
-  const response = await fetch(
+  const response = await apiFetch(
     `${getApiBaseUrl()}/v1/places/${encodeURIComponent(googlePlaceId)}/saved`,
     {
       headers: { Authorization: `Bearer ${accessToken}` },
@@ -56,7 +56,7 @@ export async function savePlaceApi(
   googlePlaceId: string,
   accessToken: string,
 ): Promise<void> {
-  const response = await fetch(
+  const response = await apiFetch(
     `${getApiBaseUrl()}/v1/places/${encodeURIComponent(googlePlaceId)}/save`,
     {
       method: "POST",
@@ -73,7 +73,7 @@ export async function unsavePlaceApi(
   googlePlaceId: string,
   accessToken: string,
 ): Promise<void> {
-  const response = await fetch(
+  const response = await apiFetch(
     `${getApiBaseUrl()}/v1/places/${encodeURIComponent(googlePlaceId)}/save`,
     {
       method: "DELETE",

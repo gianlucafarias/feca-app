@@ -96,7 +96,7 @@ const styles = StyleSheet.create({
   },
   circle: {
     borderColor: fecaTheme.surfaces.lowest,
-    borderRadius: 999,
+    borderRadius: fecaTheme.radii.pill,
     borderWidth: 3,
     overflow: "hidden",
   },
@@ -118,6 +118,7 @@ const styles = StyleSheet.create({
     zIndex: 1,
   },
   circleImg: {
+    ...fecaTheme.outlines.photoOnLightUi,
     height: "100%",
     width: "100%",
   },

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import {
   ActivityIndicator,
   Dimensions,
@@ -241,6 +241,9 @@ export function ChangeCitySheet({
             </View>
 
             <ScrollView
+              alwaysBounceVertical={false}
+              bounces={false}
+              overScrollMode="never"
               contentContainerStyle={styles.scrollContent}
               keyboardDismissMode="on-drag"
               keyboardShouldPersistTaps="handled"
@@ -261,11 +264,11 @@ export function ChangeCitySheet({
 
               {cityApiEnabled ? (
                 <Text style={styles.hint}>
-                  Escribí la ciudad donde te encontrás
+                  Escribe la ciudad donde te encuentras
                 </Text>
               ) : (
                 <Text style={styles.hintMuted}>
-                  Iniciá sesión para buscar ciudades o usá tu ubicación actual.
+                  Inicia sesión para buscar ciudades o usa tu ubicación actual.
                 </Text>
               )}
 
@@ -285,6 +288,9 @@ export function ChangeCitySheet({
                   style={[styles.suggestionsBox, { maxHeight: suggestionsMaxH }]}
                 >
                   <ScrollView
+                    alwaysBounceVertical={false}
+                    bounces={false}
+                    overScrollMode="never"
                     keyboardShouldPersistTaps="handled"
                     nestedScrollEnabled
                     style={[styles.suggestionsScroll, { maxHeight: suggestionsMaxH }]}

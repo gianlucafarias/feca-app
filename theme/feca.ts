@@ -1,4 +1,7 @@
 import { DefaultTheme } from "@react-navigation/native";
+import type { TextStyle } from "react-native";
+
+const tabularFontVariant: TextStyle["fontVariant"] = ["tabular-nums"];
 
 export const hexToRgba = (hex: string, opacity: number) => {
   const value = hex.replace("#", "");
@@ -60,6 +63,16 @@ export const fecaTheme = {
     glassStrong: hexToRgba("#fcf9f6", 0.94),
     glassMedium: hexToRgba("#fcf9f6", 0.92),
     glassSoft: hexToRgba("#fcf9f6", 0.78),
+    /** Texto “abierto ahora” / horario vigente (alto contraste sobre menta). */
+    openStatus: "#1b4332",
+    /** Texto legible sobre scrim oscuro cuando el local está abierto. */
+    openStatusOnDark: "#c5ead5",
+    /** Acciones destructivas (cerrar sesión, eliminar). */
+    danger: "#B3261E",
+    /** Borde sutil de inputs/chips idle (reemplaza rgba sueltos 0.14). */
+    outlineSoft: hexToRgba("#323330", 0.14),
+    /** Borde de marcas/checkbox sin seleccionar (reemplaza rgba 0.24). */
+    outlineMark: hexToRgba("#323330", 0.24),
   },
   surfaces: {
     /** Sectional layers (DESIGN.md hierarchy) */
@@ -81,6 +94,8 @@ export const fecaTheme = {
     pastelLavender: "#f3effa",
     pastelPeach: "#faf0ea",
     pastelMist: "#eef5f3",
+    /** Fondo menta para estados "abierto ahora" y badges de rating (reemplaza #d4ede3/#d8ece1). */
+    openStatusSoft: "#d4ede3",
   },
   spacing: {
     xxs: 6,
@@ -91,6 +106,10 @@ export const fecaTheme = {
     xl: 32,
     xxl: 48,
     xxxl: 64,
+  },
+  /** Press feedback: subtle scale (not below 0.95 — feels exaggerated). */
+  interaction: {
+    pressScale: 0.96,
   },
   radii: {
     /** Esquinas compactas (badges, chips pequeños) — ≥12px */
@@ -115,6 +134,16 @@ export const fecaTheme = {
     cardWidth: 256,
     imageHeight: 320,
     sealSize: 58,
+  },
+  /**
+   * Borde neutro puro en fotos sobre fondos variables (solo UI clara por ahora).
+   * @see make-interfaces-feel-better — image outlines
+   */
+  outlines: {
+    photoOnLightUi: {
+      borderWidth: 1,
+      borderColor: "rgba(0, 0, 0, 0.1)",
+    },
   },
   elevation: {
     /** DESIGN.md: 0 20 40 rgba(50,51,48,0.06) */
@@ -175,10 +204,15 @@ export const fecaTheme = {
       fontSize: 13,
       lineHeight: 18,
     },
+    /** Spread onto `meta`/`body` when the line shows changing digits (times, counts). */
+    tabularNums: {
+      fontVariant: tabularFontVariant,
+    },
     numeric: {
       fontFamily: "Newsreader_700Bold",
       fontSize: 18,
       lineHeight: 20,
+      fontVariant: tabularFontVariant,
     },
     /** Títulos de sección en carruseles del home (lugares, guías, …) */
     homeCarouselSection: {

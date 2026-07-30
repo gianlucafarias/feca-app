@@ -1,3 +1,8 @@
+import {
+  apiFetch,
+  getApiBaseUrl,
+  parseError,
+} from "@/lib/api/base";
 import type { ApiOutingPreferencesV1 } from "@/types/api";
 import type {
   AuthSession,
@@ -5,10 +10,6 @@ import type {
   GroupInvitePolicy,
   UpdateMyProfileInput,
 } from "@/types/auth";
-
-type ErrorPayload = {
-  message?: string;
-};
 
 /** Entradas del PATCH sin null/undefined para no pisar la sesión con huecos. */
 export function pickDefinedRecord(
@@ -214,32 +215,20 @@ function readSessionFromAuthPayload(raw: Record<string, unknown>): AuthSession {
       ? (raw.data as Record<string, unknown>).session
       : undefined);
   if (!sessionUnknown || typeof sessionUnknown !== "object") {
-    throw new Error("Auth response did not include a session");
+    throw new Error("La respuesta de acceso no incluyó una sesión.");
   }
   return normalizeSession(sessionUnknown as AuthSession);
 }
 
-function getApiBaseUrl() {
-  const baseUrl = process.env.EXPO_PUBLIC_API_BASE_URL?.trim();
-
-  if (!baseUrl) {
-    throw new Error("EXPO_PUBLIC_API_BASE_URL is not configured");
-  }
-
-  return baseUrl.replace(/\/+$/, "");
-}
-
-async function parseError(response: Response) {
-  try {
-    const payload = (await response.json()) as ErrorPayload;
-    return payload.message ?? `Request failed with status ${response.status}`;
-  } catch {
-    return `Request failed with status ${response.status}`;
-  }
+async function authFetch(
+  input: string,
+  init: RequestInit,
+): Promise<Response> {
+  return apiFetch(input, init);
 }
 
 export async function loginWithGoogleIdToken(idToken: string) {
-  const response = await fetch(`${getApiBaseUrl()}/v1/auth/google/mobile`, {
+  const response = await authFetch(`${getApiBaseUrl()}/v1/auth/google/mobile`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -261,7 +250,7 @@ export async function loginWithGoogleIdToken(idToken: string) {
 }
 
 export async function logoutWithRefreshToken(refreshToken: string) {
-  const response = await fetch(`${getApiBaseUrl()}/v1/auth/logout`, {
+  const response = await authFetch(`${getApiBaseUrl()}/v1/auth/logout`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -275,7 +264,7 @@ export async function logoutWithRefreshToken(refreshToken: string) {
 }
 
 export async function refreshAuthSession(refreshToken: string) {
-  const response = await fetch(`${getApiBaseUrl()}/v1/auth/refresh`, {
+  const response = await authFetch(`${getApiBaseUrl()}/v1/auth/refresh`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -292,7 +281,7 @@ export async function refreshAuthSession(refreshToken: string) {
 }
 
 export async function deleteMyAccount(accessToken: string): Promise<void> {
-  const response = await fetch(`${getApiBaseUrl()}/v1/me`, {
+  const response = await authFetch(`${getApiBaseUrl()}/v1/me`, {
     method: "DELETE",
     headers: { Authorization: `Bearer ${accessToken}` },
   });
@@ -306,7 +295,7 @@ export async function updateMyProfile(
   accessToken: string,
   input: UpdateMyProfileInput,
 ): Promise<Record<string, unknown>> {
-  const response = await fetch(`${getApiBaseUrl()}/v1/me`, {
+  const response = await authFetch(`${getApiBaseUrl()}/v1/me`, {
     method: "PATCH",
     headers: {
       Authorization: `Bearer ${accessToken}`,

@@ -22,6 +22,7 @@ import {
 } from "@/lib/auth/api";
 import { logCityChange, summarizeLocationPayload } from "@/lib/debug/city-change-debug";
 import {
+  ensureExtendedOnboardingSession,
   getOnboardingRouteForSession,
   type OnboardingRoute,
 } from "@/lib/auth/onboarding-route";
@@ -109,12 +110,15 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const userStateVersionRef = useRef(0);
 
   const applySessionState = useCallback((nextSession: AuthSession | null) => {
-    sessionRef.current = nextSession;
-    setSession(nextSession);
+    const normalized = nextSession
+      ? ensureExtendedOnboardingSession(nextSession)
+      : null;
+    sessionRef.current = normalized;
+    setSession(normalized);
     setOnboardingRoute(
-      nextSession ? getOnboardingRouteForSession(nextSession) : null,
+      normalized ? getOnboardingRouteForSession(normalized) : null,
     );
-    return nextSession;
+    return normalized;
   }, []);
 
   const persistSession = useCallback(async (nextSession: AuthSession) => {
@@ -216,7 +220,9 @@ export function AuthProvider({ children }: PropsWithChildren) {
       GoogleSignin.configure(getGoogleConfig());
     } catch (error) {
       const message =
-        error instanceof Error ? error.message : "Google Sign-In is not configured";
+        error instanceof Error
+          ? error.message
+          : "El inicio de sesión con Google no está configurado.";
       setErrorMessage(message);
     }
   }, []);
@@ -327,14 +333,15 @@ export function AuthProvider({ children }: PropsWithChildren) {
 
   const signInWithGoogle = useCallback(async () => {
     if (!GoogleSignin || !isCancelledResponse || !isSuccessResponse || !isErrorWithCode || !statusCodes) {
-      const message = "Google Sign-In no disponible. Se requiere un development build.";
+      const message =
+        "El inicio de sesión con Google no está disponible en esta versión.";
       setErrorMessage(message);
       throw new Error(message);
     }
 
     if (Platform.OS === "web") {
       const message =
-        "Google Sign-In is configured for native builds only. Use a development build on iOS or Android.";
+        "El inicio de sesión con Google solo está disponible en iOS y Android.";
       setErrorMessage(message);
       throw new Error(message);
     }
@@ -354,18 +361,18 @@ export function AuthProvider({ children }: PropsWithChildren) {
       }
 
       if (!isSuccessResponse(response)) {
-        throw new Error("Google Sign-In did not return a valid account");
+        throw new Error("Google no devolvió una cuenta válida.");
       }
 
       const idToken =
         response.data.idToken ?? (await GoogleSignin.getTokens()).idToken;
 
       if (!idToken) {
-        throw new Error("Google Sign-In did not return an ID token");
+        throw new Error("Google no devolvió un token de acceso válido.");
       }
 
       const result = await loginWithGoogleIdToken(idToken);
-      const sessionToPersist: AuthSession = {
+      const sessionToPersist = ensureExtendedOnboardingSession({
         ...result.session,
         ...(result.isNewUser
           ? {
@@ -376,7 +383,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
               pendingExtendedOnboarding: { step: "preferences" },
             }
           : {}),
-      };
+      });
       await persistSession(sessionToPersist);
       setOnboardingRoute(
         result.isNewUser
@@ -389,10 +396,12 @@ export function AuthProvider({ children }: PropsWithChildren) {
       if (isErrorWithCode(error)) {
         switch (error.code) {
           case statusCodes.IN_PROGRESS:
-            setErrorMessage("Google Sign-In is already in progress");
+            setErrorMessage("El inicio de sesión con Google ya está en curso.");
             break;
           case statusCodes.PLAY_SERVICES_NOT_AVAILABLE:
-            setErrorMessage("Google Play Services are not available on this device");
+            setErrorMessage(
+              "Google Play Services no está disponible en este dispositivo.",
+            );
             break;
           default:
             setErrorMessage(error.message);

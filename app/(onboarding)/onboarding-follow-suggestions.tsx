@@ -1,5 +1,5 @@
 import { Redirect, router } from "expo-router";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
@@ -7,13 +7,10 @@ import {
   Text,
   View,
 } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { UserFollowRow } from "@/components/cards/user-follow-row";
+import { OnboardingShell } from "@/components/onboarding/onboarding-shell";
 import { GradientButton } from "@/components/ui/gradient-button";
-import { OnboardingProgressBar } from "@/components/ui/onboarding-progress-bar";
-import { PageBackground } from "@/components/ui/page-background";
-import { StackScreenHeader } from "@/components/ui/stack-screen-header";
 import { TextLinkButton } from "@/components/ui/text-link-button";
 import { useOnboardingBack } from "@/hooks/use-onboarding-back";
 import { fetchOnboardingSuggestedUsers } from "@/lib/api/onboarding";
@@ -21,15 +18,13 @@ import { followUser, unfollowUser } from "@/lib/api/follow";
 import { fetchMyFollowing } from "@/lib/api/friends";
 import { mapApiUserPublicToUser } from "@/lib/feca/map-api-user";
 import { useAuth } from "@/providers/auth-provider";
-import { fecaTheme, outlineGhost } from "@/theme/feca";
+import { fecaTheme } from "@/theme/feca";
 import type { ApiUserPublic } from "@/types/api";
 
-const LIST_H_PAD = fecaTheme.spacing.lg;
 const SEPARATOR_H = fecaTheme.spacing.lg;
 
 export default function OnboardingFollowSuggestionsScreen() {
-  const insets = useSafeAreaInsets();
-  const { session, setExtendedOnboardingStep } = useAuth();
+  const { session, finishExtendedOnboarding, syncMeFromServer } = useAuth();
   const goBack = useOnboardingBack();
   const [users, setUsers] = useState<ApiUserPublic[]>([]);
   const [loading, setLoading] = useState(true);
@@ -126,56 +121,47 @@ export default function OnboardingFollowSuggestionsScreen() {
     [session?.accessToken],
   );
 
-  const onContinue = useCallback(async () => {
-    await setExtendedOnboardingStep("places");
-    router.push("/(onboarding)/onboarding-past-places");
-  }, [setExtendedOnboardingStep]);
-
-  const onSkipSocial = useCallback(async () => {
-    await onContinue();
-  }, [onContinue]);
-
-  const listHeader = useMemo(
-    () => (
-      <View style={styles.listHeader}>
-        <OnboardingProgressBar />
-        <Text style={styles.question}>Seguí a quien quieras</Text>
-        <Text style={styles.hint}>
-          Es opcional. Misma lista que en Buscar → Personas: tocá la fila para ver el perfil o el
-          botón para seguir o dejar de seguir.
-        </Text>
-        {loading ? (
-          <ActivityIndicator color={fecaTheme.colors.primary} style={styles.loader} />
-        ) : null}
-        {loadError ? (
-          <Text style={styles.warn}>
-            No pudimos cargar sugerencias. Podés omitir o continuar y buscar gente después en
-            Buscar.
-          </Text>
-        ) : null}
-      </View>
-    ),
-    [loadError, loading],
-  );
+  const exitToApp = useCallback(async () => {
+    await finishExtendedOnboarding();
+    await syncMeFromServer();
+    router.replace("/(tabs)");
+  }, [finishExtendedOnboarding, syncMeFromServer]);
 
   if (!session?.accessToken) {
     return <Redirect href="/(onboarding)/welcome" />;
   }
 
   return (
-    <PageBackground>
-      <StackScreenHeader title="Cuentas sugeridas" onPressBack={goBack} />
-      <View style={styles.screenWrap}>
+    <OnboardingShell
+      onBack={goBack}
+      scrollable={false}
+      subtitle="Es opcional. Toca la fila para ver el perfil o el botón para seguir o dejar de seguir."
+      title="Sigue a quien quieras"
+      footer={
+        <>
+          <TextLinkButton label="Saltar por ahora" onPress={() => void exitToApp()} />
+          <GradientButton label="Listo" onPress={() => void exitToApp()} />
+        </>
+      }
+    >
+      <View style={styles.listWrap}>
+        {loading ? (
+          <ActivityIndicator color={fecaTheme.colors.primary} style={styles.loader} />
+        ) : null}
+        {loadError ? (
+          <Text style={styles.warn}>
+            No pudimos cargar sugerencias. Puedes saltar y buscar gente después en Buscar.
+          </Text>
+        ) : null}
         <FlatList<ApiUserPublic>
-          contentContainerStyle={[
-            styles.listContent,
-            { paddingBottom: insets.bottom + 120 },
-          ]}
+          alwaysBounceVertical={false}
+          bounces={false}
+          overScrollMode="never"
+          contentContainerStyle={styles.listContent}
           data={users}
           ItemSeparatorComponent={() => <View style={{ height: SEPARATOR_H }} />}
           keyExtractor={(item) => item.id}
           keyboardShouldPersistTaps="handled"
-          ListHeaderComponent={listHeader}
           renderItem={({ item }) => {
             const user = mapApiUserPublicToUser(item);
             const isFollowing = followingIds.has(item.id);
@@ -191,56 +177,26 @@ export default function OnboardingFollowSuggestionsScreen() {
           }}
           showsVerticalScrollIndicator={false}
         />
-        <View
-          style={[
-            styles.footer,
-            {
-              paddingBottom: Math.max(insets.bottom, fecaTheme.spacing.md),
-              borderTopColor: outlineGhost,
-            },
-          ]}
-        >
-          <TextLinkButton label="Omitir este paso" onPress={() => void onSkipSocial()} />
-          <GradientButton label="Continuar" onPress={() => void onContinue()} />
-        </View>
       </View>
-    </PageBackground>
+    </OnboardingShell>
   );
 }
 
 const styles = StyleSheet.create({
-  screenWrap: {
+  listWrap: {
     flex: 1,
+    minHeight: 0,
   },
   listContent: {
     flexGrow: 1,
-    paddingHorizontal: LIST_H_PAD,
-    paddingTop: fecaTheme.spacing.sm,
-  },
-  listHeader: {
-    gap: fecaTheme.spacing.md,
-    marginBottom: fecaTheme.spacing.md,
-  },
-  question: {
-    ...fecaTheme.typography.display,
-    color: fecaTheme.colors.onSurface,
-  },
-  hint: {
-    ...fecaTheme.typography.body,
-    color: fecaTheme.colors.muted,
+    paddingBottom: fecaTheme.spacing.md,
   },
   loader: {
-    marginVertical: fecaTheme.spacing.sm,
+    marginBottom: fecaTheme.spacing.sm,
   },
   warn: {
     ...fecaTheme.typography.meta,
     color: fecaTheme.colors.secondary,
-  },
-  footer: {
-    backgroundColor: fecaTheme.colors.background,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    gap: fecaTheme.spacing.sm,
-    paddingHorizontal: LIST_H_PAD,
-    paddingTop: fecaTheme.spacing.md,
+    marginBottom: fecaTheme.spacing.md,
   },
 });

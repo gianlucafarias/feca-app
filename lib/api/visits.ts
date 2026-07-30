@@ -5,6 +5,7 @@ import type {
 } from "@/types/api";
 
 import {
+  apiFetch,
   FECA_PLACES_ORIGIN_HEADER,
   getApiBaseUrl,
   parseError,
@@ -32,7 +33,7 @@ export async function createVisitApi(
 ): Promise<ApiVisit> {
   let response: Response;
   try {
-    response = await fetch(`${getApiBaseUrl()}/v1/visits`, {
+    response = await apiFetch(`${getApiBaseUrl()}/v1/visits`, {
       method: "POST",
       headers: {
         Authorization: `Bearer ${accessToken}`,
@@ -63,7 +64,7 @@ export async function fetchMyVisits(
   const qs = params.toString();
   const url = `${getApiBaseUrl()}/v1/me/visits${qs ? `?${qs}` : ""}`;
 
-  const response = await fetch(url, {
+  const response = await apiFetch(url, {
     headers: { Authorization: `Bearer ${accessToken}` },
   });
 
@@ -117,7 +118,7 @@ export async function fetchFeed(
     headers[FECA_PLACES_ORIGIN_HEADER] = options.origin.trim();
   }
 
-  const response = await fetch(url, {
+  const response = await apiFetch(url, {
     headers,
   });
 
@@ -145,7 +146,7 @@ export async function fetchUserVisits(
   const qs = params.toString();
   const url = `${getApiBaseUrl()}/v1/users/${encodeURIComponent(userId)}/visits${qs ? `?${qs}` : ""}`;
 
-  const response = await fetch(url, {
+  const response = await apiFetch(url, {
     headers: { Authorization: `Bearer ${accessToken}` },
   });
 

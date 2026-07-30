@@ -1,5 +1,6 @@
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { Image } from "expo-image";
+import type { ReactNode } from "react";
 import {
   ActivityIndicator,
   Pressable,
@@ -24,6 +25,8 @@ export type NearbyPlaceSearchResultsProps = {
   emptyNoQueryHint?: string;
   /** Hint cuando hay búsqueda pero la lista viene vacía */
   emptyNoResultsHint?: string;
+  /** Encabezado sobre la lista (p. ej. sugerencias personalizadas). */
+  listHeader?: ReactNode;
 };
 
 export function NearbyPlaceSearchResults({
@@ -36,6 +39,7 @@ export function NearbyPlaceSearchResults({
   isRowSelected,
   emptyNoQueryHint = "Escribe el nombre del lugar que visitaste",
   emptyNoResultsHint,
+  listHeader,
 }: NearbyPlaceSearchResultsProps) {
   const showManual = Boolean(onPressManualAdd && queryTrimmed);
   const showEmptyNoQuery =
@@ -57,6 +61,7 @@ export function NearbyPlaceSearchResults({
         </View>
       ) : (
         <>
+          {listHeader}
           {places.map((place) => {
             const dimmed = isRowDimmed?.(place) === true;
             const selected = isRowSelected?.(place) === true;
@@ -164,6 +169,7 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
   },
   optionThumb: {
+    ...fecaTheme.outlines.photoOnLightUi,
     borderRadius: fecaTheme.radii.sm,
     height: 40,
     width: 40,
@@ -192,6 +198,7 @@ const styles = StyleSheet.create({
   },
   optionRatingText: {
     ...fecaTheme.typography.meta,
+    ...fecaTheme.typography.tabularNums,
     color: fecaTheme.colors.onSurface,
     fontFamily: "PlusJakartaSans_600SemiBold",
     fontSize: 12,

@@ -42,3 +42,6 @@ app-example
 # generated native folders
 /ios
 /android
+
+# Local product-audit evidence (may include live account data)
+/docs/product-audit/

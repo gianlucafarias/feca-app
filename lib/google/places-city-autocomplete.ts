@@ -3,6 +3,8 @@
  * Requiere EXPO_PUBLIC_GOOGLE_PLACES_API_KEY y "Places API (New)" habilitada en Google Cloud.
  */
 
+import { apiFetch } from "@/lib/api/base";
+
 const PLACES_V1 = "https://places.googleapis.com/v1";
 
 export type CitySuggestion = {
@@ -40,7 +42,7 @@ export async function fetchCitySuggestions(
     return [];
   }
 
-  const res = await fetch(`${PLACES_V1}/places:autocomplete`, {
+  const res = await apiFetch(`${PLACES_V1}/places:autocomplete`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -56,8 +58,11 @@ export async function fetchCitySuggestions(
   });
 
   if (!res.ok) {
-    const body = await res.text();
-    throw new Error(`Places Autocomplete: ${res.status} ${body}`);
+    throw new Error(
+      res.status === 429
+        ? "Hay demasiadas búsquedas en este momento. Espera unos segundos."
+        : "No pudimos buscar ciudades ahora. Inténtalo de nuevo.",
+    );
   }
 
   const data = (await res.json()) as AutocompleteWire;
@@ -87,7 +92,7 @@ export async function fetchCityPlaceDetails(
   const url = new URL(`${PLACES_V1}/places/${encodeURIComponent(placeId)}`);
   url.searchParams.set("sessionToken", sessionToken);
 
-  const res = await fetch(url.toString(), {
+  const res = await apiFetch(url.toString(), {
     headers: {
       "X-Goog-Api-Key": key,
       "X-Goog-FieldMask": "displayName,formattedAddress,location",
@@ -96,8 +101,9 @@ export async function fetchCityPlaceDetails(
   });
 
   if (!res.ok) {
-    const body = await res.text();
-    throw new Error(`Places Details: ${res.status} ${body}`);
+    throw new Error(
+      "No pudimos obtener los datos de esta ciudad. Inténtalo de nuevo.",
+    );
   }
 
   const data = (await res.json()) as PlaceDetailsWire;
