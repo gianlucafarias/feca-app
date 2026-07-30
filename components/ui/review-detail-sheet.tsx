@@ -31,7 +31,6 @@ export function ReviewDetailSheet({
   onClose,
 }: ReviewDetailSheetProps) {
   const { session } = useAuth();
-  const [liked, setLiked] = useState(false);
   const [apiSaved, setApiSaved] = useState(false);
   const shareCardRef = useRef<View>(null);
 
@@ -120,16 +119,6 @@ export function ReviewDetailSheet({
                   <Text style={styles.userName}>{visit.user.displayName}</Text>
                   <Text style={styles.userDate}>{formatVisitDate(visit.visitedAt)}</Text>
                 </Pressable>
-                <Pressable
-                  onPress={() => setLiked((value) => !value)}
-                  style={styles.likeBtn}
-                >
-                  <Ionicons
-                    color={liked ? fecaTheme.colors.secondary : fecaTheme.colors.iconSubtle}
-                    name={liked ? "heart" : "heart-outline"}
-                    size={22}
-                  />
-                </Pressable>
               </View>
 
               <View style={styles.ratingRow}>
@@ -176,6 +165,14 @@ export function ReviewDetailSheet({
 
             <View style={styles.footer}>
               <Pressable
+                accessibilityLabel={
+                  apiSaved ? "Quitar lugar de guardados" : "Guardar lugar"
+                }
+                accessibilityRole="button"
+                accessibilityState={{
+                  disabled: !visit.place.googlePlaceId || !session?.accessToken,
+                  selected: apiSaved,
+                }}
                 disabled={!visit.place.googlePlaceId || !session?.accessToken}
                 onPress={handleToggleSaved}
                 style={[styles.footerBtn, apiSaved && styles.footerBtnActive]}
@@ -187,7 +184,12 @@ export function ReviewDetailSheet({
                 />
               </Pressable>
 
-              <Pressable onPress={handleShare} style={styles.footerBtn}>
+              <Pressable
+                accessibilityLabel="Compartir reseña"
+                accessibilityRole="button"
+                onPress={handleShare}
+                style={styles.footerBtn}
+              >
                 <Ionicons
                   color={fecaTheme.colors.onSurface}
                   name="share-outline"
@@ -197,6 +199,8 @@ export function ReviewDetailSheet({
 
               {showPlaceLink ? (
                 <Pressable
+                  accessibilityLabel={`Ver ${visit.place.name}`}
+                  accessibilityRole="button"
                   onPress={() => {
                     onClose();
                     setTimeout(() => router.push(`/place/${placeRouteId}`), 150);
@@ -259,12 +263,6 @@ const styles = StyleSheet.create({
   userDate: {
     ...fecaTheme.typography.meta,
     color: fecaTheme.colors.muted,
-  },
-  likeBtn: {
-    alignItems: "center",
-    height: 40,
-    justifyContent: "center",
-    width: 40,
   },
   ratingRow: {
     flexDirection: "row",

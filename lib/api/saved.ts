@@ -32,6 +32,28 @@ export async function fetchMySavedPlaces(
   return (await response.json()) as MySavedResponse;
 }
 
+export async function fetchAllMySavedPlaces(
+  accessToken: string,
+): Promise<ApiSavedPlaceRow[]> {
+  const pageSize = 50;
+  const places: ApiSavedPlaceRow[] = [];
+  let offset = 0;
+  let total = Number.POSITIVE_INFINITY;
+
+  while (offset < total) {
+    const page = await fetchMySavedPlaces(accessToken, {
+      limit: pageSize,
+      offset,
+    });
+    places.push(...page.places);
+    total = page.total;
+    if (page.places.length === 0) break;
+    offset += page.places.length;
+  }
+
+  return places;
+}
+
 export async function fetchPlaceSaved(
   googlePlaceId: string,
   accessToken: string,

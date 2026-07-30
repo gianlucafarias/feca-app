@@ -352,7 +352,7 @@ export default function NewGroupScreen() {
           <View style={styles.stepWrap}>
             <Text style={styles.title}>Unirme con código</Text>
             <Text style={styles.joinDescription}>
-              El código lo envía el servidor como inviteCode (no es el id del plan).
+              Es el código de 8 caracteres que te compartió quien creó el plan.
             </Text>
             <FormField
               autoCapitalize="characters"

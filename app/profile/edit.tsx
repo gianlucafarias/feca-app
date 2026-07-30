@@ -229,7 +229,7 @@ export default function EditProfileScreen() {
   const onDeletePress = useCallback(() => {
     Alert.alert(
       "Eliminar cuenta",
-      "Se borraran tu perfil, guias, visitas y datos asociados. Esta accion no se puede deshacer.",
+      "Se borrarán tu perfil, guías, visitas y datos asociados. Esta acción no se puede deshacer.",
       [
         { style: "cancel", text: "Cancelar" },
         {

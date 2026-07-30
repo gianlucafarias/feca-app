@@ -3,8 +3,12 @@ import type { NearbyPlace } from "@/types/places";
 
 const TYPE_LABELS: Record<string, string> = {
   cafe: "Café",
+  coffee_shop: "Cafetería",
   restaurant: "Restaurante",
+  brunch_restaurant: "Restaurante de brunch",
   bakery: "Panadería",
+  pastry_shop: "Pastelería",
+  ice_cream_shop: "Heladería",
   bar: "Bar",
   meal_takeaway: "Para llevar",
 };

@@ -1,4 +1,5 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
+import { useFocusEffect } from "@react-navigation/native";
 import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -28,6 +29,7 @@ import { TabScreenHeader } from "@/components/ui/tab-screen-header";
 import { useHomeFeed } from "@/hooks/use-home-feed";
 import { fetchExploreContext, fetchNearbyPlaces } from "@/lib/api/places";
 import type { ExploreContextId } from "@/lib/explore-contexts";
+import { excludeDuplicateFeedItems } from "@/lib/feed/exclude-duplicate-feed-items";
 import { useAuth } from "@/providers/auth-provider";
 import { useUnreadNotifications } from "@/providers/unread-notifications-provider";
 import { fecaTheme } from "@/theme/feca";
@@ -88,6 +90,8 @@ export default function ExploreScreen() {
     cityGooglePlaceId: cityGooglePlaceId ?? undefined,
     feedOrigin: "explore_feed",
   });
+  const refreshNetworkFeed = networkFeed.refresh;
+  const refreshCityFeed = cityFeed.refresh;
 
   const [places, setPlaces] = useState<NearbyPlace[]>([]);
   const [quickMode, setQuickMode] = useState<QuickMode>("near");
@@ -167,6 +171,7 @@ export default function ExploreScreen() {
   const queryRef = useRef("");
   const searchRef = useRef(search);
   searchRef.current = search;
+  const hasFocusedRef = useRef(false);
 
   useEffect(() => {
     if (view !== "places") {
@@ -174,6 +179,22 @@ export default function ExploreScreen() {
     }
     void searchRef.current(queryRef.current);
   }, [accessToken, cityGooglePlaceId, lat, lng, view]);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!hasFocusedRef.current) {
+        hasFocusedRef.current = true;
+        return;
+      }
+
+      if (view === "activity") {
+        void refreshNetworkFeed();
+        void refreshCityFeed();
+      } else {
+        void searchRef.current(queryRef.current);
+      }
+    }, [refreshCityFeed, refreshNetworkFeed, view]),
+  );
 
   const selectQuickMode = useCallback(
     (mode: QuickMode) => {
@@ -201,19 +222,30 @@ export default function ExploreScreen() {
   }, [lat, lng]);
 
   const sections: FeedSection[] = useMemo(
-    () => [
-      {
-        title: "De tu red",
-        key: "network",
-        data: networkFeed.listData,
-        showTrustInvite: networkFeed.showTrustFallbackInvite,
-      },
-      {
-        title: "En tu ciudad",
-        key: "city",
-        data: cityFeed.listData,
-      },
-    ],
+    () => {
+      const cityOnlyItems = excludeDuplicateFeedItems(
+        cityFeed.listData,
+        networkFeed.listData,
+      );
+      const result: FeedSection[] = [
+        {
+          title: "De tu red",
+          key: "network",
+          data: networkFeed.listData,
+          showTrustInvite: networkFeed.showTrustFallbackInvite,
+        },
+      ];
+
+      if (cityOnlyItems.length > 0 || networkFeed.listData.length === 0) {
+        result.push({
+          title: "En tu ciudad",
+          key: "city",
+          data: cityOnlyItems,
+        });
+      }
+
+      return result;
+    },
     [
       cityFeed.listData,
       networkFeed.listData,
@@ -230,9 +262,9 @@ export default function ExploreScreen() {
     cityFeed.listData.length === 0;
 
   const onRefreshActivity = useCallback(() => {
-    void networkFeed.refresh();
-    void cityFeed.refresh();
-  }, [cityFeed, networkFeed]);
+    void refreshNetworkFeed();
+    void refreshCityFeed();
+  }, [refreshCityFeed, refreshNetworkFeed]);
 
   return (
     <PageBackground>
