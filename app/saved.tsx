@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { useFocusEffect } from "@react-navigation/native";
 import { Redirect, router } from "expo-router";
 import { useCallback, useDeferredValue, useMemo, useState } from "react";
@@ -17,6 +17,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { PlaceCard } from "@/components/cards/place-card";
 import { SavedCollectionCard } from "@/components/cards/saved-collection-card";
 import { SavedNewListCard } from "@/components/cards/saved-new-list-card";
+import { ExploreQuickChip } from "@/components/explore/explore-quick-chip";
 import { EmptyState } from "@/components/ui/empty-state";
 import { FormField } from "@/components/ui/form-field";
 import { PageBackground } from "@/components/ui/page-background";
@@ -241,7 +242,7 @@ export default function SavedScreen() {
   const header = (
     <View style={styles.headerWrap}>
       <View style={styles.headerTopBleed}>
-        <StackScreenHeader title="Guardados" onPressBack={goBack} />
+        <StackScreenHeader title="Guardados" titleAlignment="center" onPressBack={goBack} />
       </View>
       <Pressable
         accessibilityRole="button"
@@ -258,30 +259,26 @@ export default function SavedScreen() {
         <Ionicons color={fecaTheme.colors.muted} name="chevron-forward" size={18} />
       </Pressable>
       <ScrollView
+        alwaysBounceVertical={false}
+        bounces={false}
+        overScrollMode="never"
         horizontal
         contentContainerStyle={styles.chipsRow}
         showsHorizontalScrollIndicator={false}
       >
-        {CHIPS.map((c) => {
-          const active = filter === c.key;
-          return (
-            <Pressable
-              key={c.key}
-              onPress={() => {
-                setFilter(c.key);
-                setQuery("");
-              }}
-              style={[styles.chip, active && styles.chipActive]}
-            >
-              <Ionicons
-                color={active ? fecaTheme.colors.onPrimary : fecaTheme.colors.onSurface}
-                name={c.icon}
-                size={16}
-              />
-              <Text style={[styles.chipLabel, active && styles.chipLabelActive]}>{c.label}</Text>
-            </Pressable>
-          );
-        })}
+        {CHIPS.map((c) => (
+          <ExploreQuickChip
+            key={c.key}
+            emphasis="strong"
+            icon={c.icon}
+            label={c.label}
+            selected={filter === c.key}
+            onPress={() => {
+              setFilter(c.key);
+              setQuery("");
+            }}
+          />
+        ))}
       </ScrollView>
       {filter !== "quiero" ? (
         <FormField
@@ -305,6 +302,8 @@ export default function SavedScreen() {
     return (
       <PageBackground>
         <FlatList
+          alwaysBounceVertical
+          bounces
           contentContainerStyle={[styles.content, { paddingBottom: scrollBottom }]}
           contentInsetAdjustmentBehavior="automatic"
           data={displayedOverviewRows}
@@ -316,13 +315,14 @@ export default function SavedScreen() {
               </View>
             ) : filter === "overview" && displayedOverviewRows.length === 0 ? (
               <EmptyState
-                description="No hay listas que coincidan. Probá otra búsqueda o creá una lista nueva."
+                description="No hay listas que coincidan. Prueba otra búsqueda o crea una lista nueva."
                 icon="search-outline"
                 title="Sin resultados"
               />
             ) : null
           }
           ListHeaderComponent={header}
+          overScrollMode="auto"
           refreshControl={
             <RefreshControl
               onRefresh={() => void onRefresh()}
@@ -359,6 +359,8 @@ export default function SavedScreen() {
     return (
       <PageBackground>
         <FlatList
+          alwaysBounceVertical
+          bounces
           contentContainerStyle={[styles.content, { paddingBottom: scrollBottom }]}
           contentInsetAdjustmentBehavior="automatic"
           data={filteredMergedPlaces}
@@ -371,13 +373,14 @@ export default function SavedScreen() {
               </View>
             ) : (
               <EmptyState
-                description="Guardá desde el detalle del lugar o desde Explorar."
+                description="Guarda desde el detalle del lugar o desde Explorar."
                 icon="location-outline"
                 title="Sin lugares guardados"
               />
             )
           }
           ListHeaderComponent={header}
+          overScrollMode="auto"
           refreshControl={
             <RefreshControl
               onRefresh={() => void onRefresh()}
@@ -402,6 +405,8 @@ export default function SavedScreen() {
     return (
       <PageBackground>
         <FlatList
+          alwaysBounceVertical
+          bounces
           contentContainerStyle={[styles.content, { paddingBottom: scrollBottom }]}
           contentInsetAdjustmentBehavior="automatic"
           data={filteredReviews}
@@ -414,13 +419,14 @@ export default function SavedScreen() {
               </View>
             ) : (
               <EmptyState
-                description="Desde el feed o una reseña, tocá Guardar y elegí una lista."
+                description="Desde el feed o una reseña, toca Guardar y elige una lista."
                 icon="chatbubble-outline"
                 title="Sin reseñas guardadas"
               />
             )
           }
           ListHeaderComponent={header}
+          overScrollMode="auto"
           refreshControl={
             <RefreshControl
               onRefresh={() => void onRefresh()}
@@ -503,27 +509,6 @@ const styles = StyleSheet.create({
     gap: fecaTheme.spacing.sm,
     paddingVertical: fecaTheme.spacing.xs,
   },
-  chip: {
-    alignItems: "center",
-    backgroundColor: fecaTheme.surfaces.lowest,
-    borderRadius: fecaTheme.radii.pill,
-    flexDirection: "row",
-    gap: 6,
-    paddingHorizontal: fecaTheme.spacing.md,
-    paddingVertical: fecaTheme.spacing.sm,
-    ...fecaTheme.elevation.ambient,
-  },
-  chipActive: {
-    backgroundColor: fecaTheme.colors.primary,
-  },
-  chipLabel: {
-    ...fecaTheme.typography.bodyStrong,
-    color: fecaTheme.colors.onSurface,
-    fontSize: 14,
-  },
-  chipLabelActive: {
-    color: fecaTheme.colors.onPrimary,
-  },
   separator: {
     height: fecaTheme.spacing.lg,
   },
@@ -543,6 +528,7 @@ const styles = StyleSheet.create({
     ...fecaTheme.elevation.ambient,
   },
   reviewThumb: {
+    ...fecaTheme.outlines.photoOnLightUi,
     borderRadius: fecaTheme.radii.sm,
     height: 52,
     width: 52,

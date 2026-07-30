@@ -1,8 +1,10 @@
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 
+import { FecaRecommendedBadge } from "@/components/places/feca-recommended-badge";
+import type { EditorialPillTone } from "@/lib/places/editorial-nearby-pill";
 import type { NearbyPlaceFriendRow } from "@/types/places";
 import { fecaTheme, hexToRgba } from "@/theme/feca";
 
@@ -29,6 +31,19 @@ function initialsFromUsername(username: string): string {
   return "?";
 }
 
+function pillBackground(tone: EditorialPillTone, index: number): string {
+  if (tone === "guide") {
+    return PILL_BACKGROUNDS[index % PILL_BACKGROUNDS.length];
+  }
+  if (tone === "hours") {
+    return fecaTheme.surfaces.pastelButter;
+  }
+  if (tone === "social") {
+    return fecaTheme.surfaces.pastelLavender;
+  }
+  return fecaTheme.surfaces.pastelMist;
+}
+
 function avatarFallbackColor(username: string): string {
   let h = 0;
   for (let i = 0; i < username.length; i += 1) {
@@ -43,12 +58,18 @@ export type EditorialCarouselCardProps = {
   fallbackIcon: keyof typeof Ionicons.glyphMap;
   /** Contenido del sello oscuro (p. ej. rating o cantidad de paradas). Vacío = no mostrar. */
   sealText?: string | null;
-  /** Copy en el pill de color (debajo del título). Vacío = no se muestra pill. */
+  /** Copy en el pill (debajo del título). Vacío = no se muestra pill. */
   pillText?: string;
+  /** Define color de fondo y peso del texto (`guide` = rotación rosa/lila como las guías). */
+  pillTone?: EditorialPillTone;
+  /** Local abierto ahora: acento verde en pill de horario (`hours`). */
+  openNow?: boolean;
   /** Nombre del lugar o de la guía (destacado). */
   captionText: string;
   /** Amigos arriba: avatar + @usuario + snippet, sin fondo (solo lugares con señales). */
   friendRows?: NearbyPlaceFriendRow[];
+  /** Badge editorial público sobre la foto (ej. "Recomendado por FECA"). */
+  recommendedBadge?: string;
   onPress: () => void;
   accessibilityLabel: string;
 };
@@ -59,15 +80,28 @@ export function EditorialCarouselCard({
   fallbackIcon,
   sealText,
   pillText = "",
+  pillTone = "guide",
+  openNow = false,
   captionText,
   friendRows,
+  recommendedBadge,
   onPress,
   accessibilityLabel,
 }: EditorialCarouselCardProps) {
-  const pillBg = PILL_BACKGROUNDS[index % PILL_BACKGROUNDS.length];
+  const hoursOpenAccent = openNow && pillTone === "hours";
+  const pillBg = hoursOpenAccent
+    ? hexToRgba(fecaTheme.colors.openStatus, 0.12)
+    : pillBackground(pillTone, index);
   const showSeal = Boolean(sealText?.trim());
   const showPill = Boolean(pillText.trim());
   const friends = friendRows?.length ? friendRows.slice(0, 3) : [];
+  const trimmedPill = pillText.trim();
+  const hoursPillTextColor = hoursOpenAccent
+    ? fecaTheme.colors.openStatus
+    : fecaTheme.colors.onSurface;
+  const hoursPillIconColor = hoursOpenAccent
+    ? fecaTheme.colors.openStatus
+    : fecaTheme.colors.onSurfaceVariant;
 
   return (
     <Pressable
@@ -160,6 +194,11 @@ export function EditorialCarouselCard({
             ))}
           </View>
         ) : null}
+        {recommendedBadge ? (
+          <View pointerEvents="none" style={styles.recommendedBadgeWrap}>
+            <FecaRecommendedBadge compact label={recommendedBadge} />
+          </View>
+        ) : null}
         {showSeal ? (
           <View style={styles.sealWrap}>
             <View
@@ -181,11 +220,28 @@ export function EditorialCarouselCard({
             {captionText}
           </Text>
           {showPill ? (
-            <View style={[styles.pill, { backgroundColor: pillBg }]}>
-              <Text numberOfLines={3} style={styles.pillText}>
-                {pillText.trim()}
+            pillTone === "discovery" ? (
+              <Text numberOfLines={2} style={styles.captionDiscovery}>
+                {trimmedPill}
               </Text>
-            </View>
+            ) : pillTone === "hours" ? (
+              <View style={[styles.pillRow, { backgroundColor: pillBg }]}>
+                <Ionicons
+                  color={hoursPillIconColor}
+                  name="time-outline"
+                  size={12}
+                />
+                <Text numberOfLines={2} style={[styles.pillMeta, { color: hoursPillTextColor }]}>
+                  {trimmedPill}
+                </Text>
+              </View>
+            ) : (
+              <View style={[styles.pill, { backgroundColor: pillBg }]}>
+                <Text numberOfLines={2} style={styles.pillMeta}>
+                  {trimmedPill}
+                </Text>
+              </View>
+            )
           ) : null}
         </View>
       </View>
@@ -214,6 +270,7 @@ const styles = StyleSheet.create({
     zIndex: 0,
   },
   image: {
+    ...fecaTheme.outlines.photoOnLightUi,
     height: imageHeight,
     width: cardWidth,
   },
@@ -258,7 +315,7 @@ const styles = StyleSheet.create({
   },
   friendAvatarImg: {
     borderColor: hexToRgba(fecaTheme.colors.surfaceBright, 0.55),
-    borderRadius: 15,
+    borderRadius: fecaTheme.radii.pill,
     borderWidth: 2,
     height: 30,
     width: 30,
@@ -266,7 +323,7 @@ const styles = StyleSheet.create({
   friendAvatarFallback: {
     alignItems: "center",
     borderColor: hexToRgba(fecaTheme.colors.surfaceBright, 0.45),
-    borderRadius: 15,
+    borderRadius: fecaTheme.radii.pill,
     borderWidth: 2,
     height: 30,
     justifyContent: "center",
@@ -305,6 +362,13 @@ const styles = StyleSheet.create({
     textShadowOffset: { width: 0, height: 1 },
     textShadowRadius: 4,
   },
+  recommendedBadgeWrap: {
+    left: 12,
+    position: "absolute",
+    top: 12,
+    zIndex: 5,
+    ...(Platform.OS === "android" ? { elevation: 5 } : {}),
+  },
   sealWrap: {
     position: "absolute",
     right: 14,
@@ -326,13 +390,13 @@ const styles = StyleSheet.create({
     color: fecaTheme.colors.surfaceBright,
     fontFamily: "PlusJakartaSans_600SemiBold",
     fontSize: 16,
-    fontVariant: ["tabular-nums"],
+    ...fecaTheme.typography.tabularNums,
     letterSpacing: -0.3,
   },
   captionBlock: {
     alignItems: "flex-start",
     bottom: 0,
-    gap: 10,
+    gap: 6,
     left: 0,
     maxWidth: cardWidth - 20,
     paddingBottom: 16,
@@ -356,14 +420,37 @@ const styles = StyleSheet.create({
     alignSelf: "flex-start",
     borderRadius: fecaTheme.radii.carouselEditorialPill,
     maxWidth: "100%",
-    paddingHorizontal: 14,
-    paddingVertical: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
   },
-  pillText: {
+  pillRow: {
+    alignItems: "center",
+    alignSelf: "flex-start",
+    borderRadius: fecaTheme.radii.carouselEditorialPill,
+    flexDirection: "row",
+    gap: 5,
+    maxWidth: "100%",
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
+  /** Secundario claro: no compite con el título (Newsreader ~26). */
+  pillMeta: {
     color: fecaTheme.colors.onSurface,
-    fontFamily: "PlusJakartaSans_600SemiBold",
-    fontSize: 14,
-    letterSpacing: -0.15,
-    lineHeight: 19,
+    flexShrink: 1,
+    fontFamily: "PlusJakartaSans_500Medium",
+    fontSize: 11,
+    letterSpacing: 0.12,
+    lineHeight: 14,
+  },
+  /** Sin caja: sugerencia editorial bajo el título. */
+  captionDiscovery: {
+    color: hexToRgba(fecaTheme.colors.surfaceBright, 0.88),
+    fontFamily: "PlusJakartaSans_400Regular",
+    fontSize: 11,
+    letterSpacing: 0.2,
+    lineHeight: 15,
+    textShadowColor: hexToRgba(fecaTheme.colors.onSurface, 0.35),
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 3,
   },
 });

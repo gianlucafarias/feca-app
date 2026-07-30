@@ -1,4 +1,4 @@
-import { FECA_PLACES_ORIGIN_HEADER, getApiBaseUrl, parseError } from "./base";
+import { apiFetch, FECA_PLACES_ORIGIN_HEADER, getApiBaseUrl, parseError } from "./base";
 
 function buildCityHeaders(accessToken: string, origin?: string) {
   const headers: Record<string, string> = {
@@ -57,6 +57,21 @@ function readCoord(...candidates: unknown[]): number | undefined {
     }
   }
   return undefined;
+}
+
+function normalizeGpsCoord(value: unknown): number | undefined {
+  return readCoord(value);
+}
+
+/** Rechaza NaN, (0,0) y valores fuera de rango WGS84. */
+export function arePlausibleGpsCoords(lat: number, lng: number): boolean {
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+    return false;
+  }
+  if (lat === 0 && lng === 0) {
+    return false;
+  }
+  return lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180;
 }
 
 function mapToCanonicalCity(row: unknown): ApiCanonicalCity | null {
@@ -131,7 +146,7 @@ export async function fetchCityResolve(
   const params = new URLSearchParams();
   params.set("cityGooglePlaceId", id);
 
-  const response = await fetch(
+  const response = await apiFetch(
     `${getApiBaseUrl()}/v1/cities/resolve?${params.toString()}`,
     {
       headers: buildCityHeaders(accessToken, options?.origin),
@@ -185,7 +200,7 @@ export async function fetchCitiesAutocomplete(
     params.set("sessionToken", sessionToken);
   }
 
-  const response = await fetch(
+  const response = await apiFetch(
     `${getApiBaseUrl()}/v1/cities/autocomplete?${params.toString()}`,
     {
       headers: buildCityHeaders(accessToken, options.origin),
@@ -215,16 +230,24 @@ export async function fetchCityReverseFromCoords(
   lng: number,
   options?: { signal?: AbortSignal; origin?: string },
 ): Promise<ApiCanonicalCity> {
-  if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
-    throw new Error("Coordenadas inválidas para resolver la ciudad.");
+  const normalizedLat = normalizeGpsCoord(lat);
+  const normalizedLng = normalizeGpsCoord(lng);
+  if (
+    normalizedLat == null ||
+    normalizedLng == null ||
+    !arePlausibleGpsCoords(normalizedLat, normalizedLng)
+  ) {
+    throw new Error(
+      "No pudimos usar tu ubicación. Activa el GPS o elige la ciudad de la lista.",
+    );
   }
 
   const params = new URLSearchParams({
-    lat: String(lat),
-    lng: String(lng),
+    lat: String(normalizedLat),
+    lng: String(normalizedLng),
   });
 
-  const response = await fetch(
+  const response = await apiFetch(
     `${getApiBaseUrl()}/v1/cities/reverse?${params.toString()}`,
     {
       headers: buildCityHeaders(accessToken, options?.origin),
@@ -236,9 +259,12 @@ export async function fetchCityReverseFromCoords(
     throw new Error(await parseError(response));
   }
 
-  const data = (await response.json()) as { city?: ApiCanonicalCity };
-  if (!data.city) {
-    throw new Error("No se pudo resolver la ciudad.");
+  const data: unknown = await response.json();
+  const row =
+    isRecord(data) && "city" in data ? (data as { city: unknown }).city : data;
+  const mapped = mapToCanonicalCity(row);
+  if (!mapped || mapped.lat == null || mapped.lng == null) {
+    throw new Error("city not found for provided coordinates");
   }
-  return data.city;
+  return mapped;
 }

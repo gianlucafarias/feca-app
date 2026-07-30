@@ -139,7 +139,7 @@ export default function FollowingScreen() {
   const listHeader = (
     <View style={styles.headerWrap}>
       <Text style={styles.helper}>
-        Buscá por nombre de usuario y seguí perfiles para ver su actividad en tu feed.
+        Busca por nombre de usuario y sigue perfiles para ver su actividad en tu feed.
       </Text>
 
       <FormField
@@ -180,7 +180,7 @@ export default function FollowingScreen() {
         </View>
       ) : null}
 
-      <Text style={styles.sectionLabel}>Personas que seguís</Text>
+      <Text style={styles.sectionLabel}>Personas que sigues</Text>
     </View>
   );
 
@@ -193,35 +193,38 @@ export default function FollowingScreen() {
           titleAlignment="leading"
         />
         <FlatList
-        contentContainerStyle={[
-          styles.content,
-          { paddingBottom: paddingBottomStackScreen(insets.bottom) },
-        ]}
-        contentInsetAdjustmentBehavior="never"
-        data={following}
-        ItemSeparatorComponent={() => <View style={styles.separator} />}
-        keyExtractor={(item) => item.id}
-        ListEmptyComponent={
-          listLoading ? (
-            <View style={styles.loadingBox}>
-              <ActivityIndicator color={fecaTheme.colors.primary} />
-            </View>
-          ) : (
-            <EmptyState
-              description="Buscá arriba por @usuario y tocá Seguir para ver sus visitas en tu feed."
-              icon="people-outline"
-              title="Todavía no seguís a nadie"
+          alwaysBounceVertical
+          bounces
+          contentContainerStyle={[
+            styles.content,
+            { paddingBottom: paddingBottomStackScreen(insets.bottom) },
+          ]}
+          contentInsetAdjustmentBehavior="never"
+          data={following}
+          ItemSeparatorComponent={() => <View style={styles.separator} />}
+          keyExtractor={(item) => item.id}
+          ListEmptyComponent={
+            listLoading ? (
+              <View style={styles.loadingBox}>
+                <ActivityIndicator color={fecaTheme.colors.primary} />
+              </View>
+            ) : (
+              <EmptyState
+                description="Busca arriba por @usuario y toca Seguir para ver sus visitas en tu feed."
+                icon="people-outline"
+                title="Todavía no sigues a nadie"
+              />
+            )
+          }
+          ListHeaderComponent={listHeader}
+          overScrollMode="auto"
+          refreshControl={
+            <RefreshControl
+              onRefresh={() => void onRefresh()}
+              refreshing={refreshing}
+              tintColor={fecaTheme.colors.primary}
             />
-          )
-        }
-        ListHeaderComponent={listHeader}
-        refreshControl={
-          <RefreshControl
-            onRefresh={() => void onRefresh()}
-            refreshing={refreshing}
-            tintColor={fecaTheme.colors.primary}
-          />
-        }
+          }
         renderItem={({ item }) => {
           const apiLike: ApiUserPublic = {
             id: item.id,

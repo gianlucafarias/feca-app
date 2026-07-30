@@ -1,0 +1,29 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  mobile:
+    runs-on: ubuntu-latest
+    env:
+      EXPO_NO_TELEMETRY: "1"
+      EXPO_PUBLIC_API_BASE_URL: https://api.invalid.example
+      EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID: 123.apps.googleusercontent.com
+      EXPO_PUBLIC_GOOGLE_PLACES_API_KEY: ci-placeholder
+      EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: 123.apps.googleusercontent.com
+      EXPO_PUBLIC_PRIVACY_URL: https://feca.invalid.example/privacy
+      EXPO_PUBLIC_TERMS_URL: https://feca.invalid.example/terms
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm run release:check

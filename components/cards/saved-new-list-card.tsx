@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { useCallback, useState } from "react";
 import {
   ActivityIndicator,
@@ -160,7 +160,7 @@ const styles = StyleSheet.create({
   circle: {
     alignItems: "center",
     borderColor: fecaTheme.surfaces.lowest,
-    borderRadius: 999,
+    borderRadius: fecaTheme.radii.pill,
     borderWidth: 3,
     justifyContent: "center",
     overflow: "hidden",

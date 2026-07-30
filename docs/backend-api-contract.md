@@ -25,6 +25,19 @@ Códigos típicos: `400` validación, `401` token inválido/expirado, `403` proh
 
 ---
 
+## Curación admin (lugares)
+
+Solo usuarios con `isAdmin: true`. Spec UI completa: [admin-place-curations-spec.md](./admin-place-curations-spec.md).
+
+| Método | Ruta | Descripción |
+|--------|------|-------------|
+| GET | `/v1/admin/curations?cityId=` | Lista curaciones (activas, pausadas, expiradas) |
+| POST | `/v1/admin/curations` | Crear (`placeId` o `googlePlaceId`) |
+| PATCH | `/v1/admin/curations/:id` | Editar boost, pick, expiración, `active` |
+| DELETE | `/v1/admin/curations/:id` | Quitar de curación (no borra el lugar) |
+
+---
+
 ## Ya implementado (referencia rápida)
 
 | Método | Ruta | Respuesta esperada |
@@ -87,12 +100,17 @@ Campos opcionales si no aplican: `avatarUrl`, `city`.
   "rating": 4,
   "note": "Flat white excelente",
   "tags": ["cafe"],
+  "placeDetailTags": ["Terraza", "Enchufes"],
+  "hasParking": true,
+  "petFriendly": false,
   "visitedAt": "2026-04-07",
   "createdAt": "2026-04-07T14:30:00.000Z"
 }
 ```
 
-- `tags`: array de strings; valores esperados por la app hoy: `"cafe"`, `"brunch"`.
+- `tags`: categoría FECA (`cafe`, `brunch`, …).
+- `placeDetailTags`: tags personalizados «En el lugar» (máx. 20, 32 chars c/u).
+- `hasParking` / `petFriendly`: opcionales.
 - `visitedAt`: fecha local del usuario en formato `YYYY-MM-DD`.
 - `createdAt`: ISO 8601 UTC.
 
@@ -111,6 +129,9 @@ Campos opcionales si no aplican: `avatarUrl`, `city`.
   "rating": 4,
   "note": "Flat white excelente",
   "tags": ["cafe"],
+  "placeDetailTags": ["Terraza"],
+  "hasParking": true,
+  "petFriendly": false,
   "visitedAt": "2026-04-07"
 }
 ```
@@ -119,6 +140,29 @@ Reglas:
 
 - Si `googlePlaceId` está presente: resolver o reutilizar `place` en DB (Places/Google en servidor).
 - Si no hay `googlePlaceId`: crear visita con lugar manual usando `placeName` (obligatorio en ese caso).
+- Campos opcionales enriquecidos: `orderedItems`, `wouldReturn`, `noiseLevel`, `wifiQuality`, `waitLevel`, `priceTier`, `photoUrls`, `placeDetailTags`, `hasParking`, `petFriendly`.
+- Al guardar `placeDetailTags`, el backend los persiste también en el catálogo del usuario y del lugar.
+
+### GET `/v1/me/visit-place-tags`
+
+Query opcional: `placeId`, `googlePlaceId`.
+
+**200:**
+
+```json
+{
+  "userTags": ["Terraza", "Enchufes"],
+  "placeTags": ["Terraza"],
+  "tags": ["Terraza", "Enchufes"]
+}
+```
+
+### POST `/v1/me/visit-place-tags`
+
+**Body:** `{ "label": "Terraza", "googlePlaceId": "ChIJ..." }` (o `placeId`).
+
+**200:** mismo shape que GET (catálogo actualizado).
+
 - `placeName` puede enviarse siempre como display; si hay `googlePlaceId`, el backend puede ignorar o validar consistencia.
 - **Onboarding / borradores:** el front puede enviar `note: ""` (string vacío) para visitas “rápidas” sin texto, siempre que `rating` y `placeId` sean válidos; la primera reseña con texto se envía en otra visita del mismo flujo.
 

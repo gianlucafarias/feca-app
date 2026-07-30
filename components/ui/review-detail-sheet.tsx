@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
@@ -101,6 +101,7 @@ export function ReviewDetailSheet({
             <ScrollView
               bounces={false}
               contentContainerStyle={styles.scroll}
+              overScrollMode="never"
               showsVerticalScrollIndicator={false}
             >
               <View style={styles.userRow}>

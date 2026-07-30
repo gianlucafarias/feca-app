@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { useFocusEffect } from "@react-navigation/native";
 import { Redirect, router } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
@@ -191,6 +191,8 @@ export default function PlansScreen() {
       </View>
 
       <SectionList
+        alwaysBounceVertical
+        bounces
         contentContainerStyle={[
           styles.list,
           { paddingBottom: paddingBottomWithFloatingTabBar(insets.bottom) },
@@ -203,6 +205,7 @@ export default function PlansScreen() {
             ? "mine-empty"
             : `friend-empty-${index}`;
         }}
+        overScrollMode="auto"
         refreshControl={
           <RefreshControl
             onRefresh={() => void onRefresh()}
@@ -214,9 +217,9 @@ export default function PlansScreen() {
           if (item.kind === "mine-empty") {
             return (
               <EmptyState
-                description="Creá un plan con nombre, invitá gente y proponé café o fecha. También podés unirte con un código."
+                description="Crea un plan con nombre, invita gente y propón café o fecha. También puedes unirte con un código."
                 icon="people-outline"
-                title="Todavía no tenés planes"
+                title="Todavía no tienes planes"
               />
             );
           }
@@ -235,7 +238,7 @@ export default function PlansScreen() {
           if (item.kind === "friend-empty") {
             return (
               <EmptyState
-                description="Acá aparecen planes públicos en los que participa gente que seguís."
+                description="Acá aparecen planes públicos en los que participa gente que sigues."
                 icon="earth-outline"
                 title="Nada por acá todavía"
               />

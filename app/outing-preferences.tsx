@@ -18,7 +18,7 @@ export default function OutingPreferencesScreen() {
       <PageBackground>
         <StackScreenHeader title="Preferencias" />
         <View style={styles.centered}>
-          <Text style={styles.muted}>Iniciá sesión para guardar preferencias.</Text>
+          <Text style={styles.muted}>Inicia sesión para guardar preferencias.</Text>
         </View>
       </PageBackground>
     );
@@ -26,7 +26,7 @@ export default function OutingPreferencesScreen() {
 
   return (
     <PageBackground>
-      <StackScreenHeader title="Preferencias para recomendaciones" />
+      <StackScreenHeader title="Preferencias" />
       <OutingPreferencesForm
         contentContainerStyle={{
           paddingBottom: paddingBottomStackScreen(insets.bottom),

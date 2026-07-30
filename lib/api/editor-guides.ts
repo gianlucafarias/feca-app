@@ -1,6 +1,6 @@
 import type { ApiDiary } from "@/types/api";
 
-import { getApiBaseUrl, parseError } from "./base";
+import { apiFetch, getApiBaseUrl, parseError } from "./base";
 
 export type EditorGuidesResponse = {
   diaries: ApiDiary[];
@@ -13,7 +13,7 @@ export async function fetchHomeEditorGuides(
 ): Promise<EditorGuidesResponse> {
   const limit = options?.limit ?? 20;
   const qs = new URLSearchParams({ limit: String(limit) });
-  const response = await fetch(
+  const response = await apiFetch(
     `${getApiBaseUrl()}/v1/home/editor-guides?${qs.toString()}`,
     {
       headers: { Authorization: `Bearer ${accessToken}` },

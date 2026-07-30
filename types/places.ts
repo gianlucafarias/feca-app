@@ -38,6 +38,7 @@ export type NearbyPlace = {
   address: string;
   lat: number;
   lng: number;
+  googleMapsUri?: string;
   rating?: number;
   userRatingCount?: number;
   types: string[];
@@ -46,6 +47,8 @@ export type NearbyPlace = {
   openNow?: boolean;
   /** Chip de apertura (ej. "Abierto ahora", "Abre a las 9:00"). Viene del backend. */
   openingChip?: string;
+  /** Recordatorio de tu visita ("Lo visitaste hace un mes") si volverías a ir. Backend. */
+  viewerVisitReminderChip?: string;
   /** Frases cortas de tu red (ej. "María volvería a ir"). Viene del backend. */
   socialChips?: string[];
   /**
@@ -53,6 +56,8 @@ export type NearbyPlace = {
    * Si falta, el cliente interpreta líneas `socialChips` que empiecen con `@usuario`.
    */
   friendSocialRows?: NearbyPlaceFriendRow[];
+  /** Badge público editorial (ej. "Recomendado por FECA"). Viene del backend. */
+  fecaRecommendedBadge?: string;
 };
 
 export type GoogleReview = {
@@ -75,6 +80,8 @@ export type FecaPlaceReview = {
 
 export type PlaceDetail = NearbyPlace & {
   photos: string[];
+  /** Solo admins: el lugar está oculto del descubrimiento público. */
+  hiddenFromApp?: boolean;
   openingHours?: string[];
   editorialSummary?: string;
   /** Reseñas Google Places (fieldMask reviews). */

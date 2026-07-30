@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { Image } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
 import {
@@ -11,20 +11,28 @@ import {
   TextInput,
   View,
 } from "react-native";
+import type { ReactNode } from "react";
+import { useMemo, useState } from "react";
 
 import { Chip } from "@/components/ui/chip";
 import { FormField } from "@/components/ui/form-field";
 import { TextLinkButton } from "@/components/ui/text-link-button";
+import { normalizeVisitPlaceTag } from "@/lib/storage/visit-place-tags";
 import { fecaTheme, outlineGhost } from "@/theme/feca";
-import type { ReactNode } from "react";
 import type { RichVisitDraft, WouldReturn } from "@/types/feca";
 
 const NOTE_MAX = 500;
 const PHOTO_MAX = 4;
 /** Botón principal (referencia diseño: carbón suave) */
-const PUBLISH_BTN = "#4d535e";
+const PUBLISH_BTN = fecaTheme.colors.primaryDim;
 
 const RATING_LABELS = ["", "REGULAR", "ACEPTABLE", "BIEN", "GENIAL", "EXCEPCIONAL"];
+
+export type WriteReviewPlaceSwitcherOption = {
+  id: string;
+  label: string;
+  photoUrl?: string;
+};
 
 type WriteReviewEditorialProps = {
   /** Bloque opcional debajo de la nota y encima de la galería (p. ej. fecha de visita). */
@@ -46,6 +54,17 @@ type WriteReviewEditorialProps = {
   isSaving: boolean;
   onPublish: () => void;
   onBackFromDetails: () => void;
+  /** Si es false, el padre renderiza publicar/volver en un footer fijo. */
+  showInlineActions?: boolean;
+  /** Selector de lugar dentro de la tarjeta RESEÑANDO (p. ej. onboarding multi-lugar). */
+  placeSwitcher?: {
+    options: WriteReviewPlaceSwitcherOption[];
+    activeIndex: number;
+    onSelectIndex: (index: number) => void;
+  };
+  /** Tags personalizados guardados del usuario / lugar. */
+  availableCustomPlaceTags?: string[];
+  onAddCustomPlaceTag?: (label: string) => void | Promise<string | null>;
 };
 
 async function pickPhoto(
@@ -91,10 +110,64 @@ export function WriteReviewEditorial(props: WriteReviewEditorialProps) {
     isSaving,
     onPublish,
     onBackFromDetails,
+    showInlineActions = true,
+    placeSwitcher,
+    availableCustomPlaceTags = [],
+    onAddCustomPlaceTag,
   } = props;
+
+  const [showTagInput, setShowTagInput] = useState(false);
+  const [newTagInput, setNewTagInput] = useState("");
+
+  const selectedCustomTags = useMemo(
+    () => richDraft.customPlaceTags ?? [],
+    [richDraft.customPlaceTags],
+  );
+
+  const visibleCustomTags = useMemo(() => {
+    const seen = new Set<string>();
+    const merged: string[] = [];
+    for (const tag of [...selectedCustomTags, ...availableCustomPlaceTags]) {
+      const key = tag.toLowerCase();
+      if (seen.has(key)) {
+        continue;
+      }
+      seen.add(key);
+      merged.push(tag);
+    }
+    return merged;
+  }, [availableCustomPlaceTags, selectedCustomTags]);
 
   const patchDraft = (partial: Partial<RichVisitDraft>) =>
     onRichDraftChange({ ...richDraft, ...partial });
+
+  const toggleCustomPlaceTag = (tag: string) => {
+    const next = selectedCustomTags.includes(tag)
+      ? selectedCustomTags.filter((item) => item !== tag)
+      : [...selectedCustomTags, tag];
+    patchDraft({ customPlaceTags: next });
+  };
+
+  const submitCustomTag = () => {
+    const normalized = normalizeVisitPlaceTag(newTagInput);
+    if (!normalized) {
+      return;
+    }
+
+    void (async () => {
+      if (onAddCustomPlaceTag) {
+        const saved = await onAddCustomPlaceTag(normalized);
+        const label = saved ?? normalized;
+        if (!selectedCustomTags.includes(label)) {
+          patchDraft({ customPlaceTags: [...selectedCustomTags, label] });
+        }
+      } else if (!selectedCustomTags.includes(normalized)) {
+        patchDraft({ customPlaceTags: [...selectedCustomTags, normalized] });
+      }
+      setNewTagInput("");
+      setShowTagInput(false);
+    })();
+  };
 
   const setPhotos = (uris: string[]) => patchDraft({ photoUris: uris });
 
@@ -138,21 +211,33 @@ export function WriteReviewEditorial(props: WriteReviewEditorialProps) {
   const ratingLine =
     rating > 0
       ? `${ratingLabel} · ${rating.toFixed(1)}`
-      : "Elegí una puntuación";
+      : "Elige una puntuación";
 
   return (
     <ScrollView
+      alwaysBounceVertical={false}
+      bounces={false}
+      overScrollMode="never"
+      automaticallyAdjustKeyboardInsets
       contentInsetAdjustmentBehavior={
         Platform.OS === "ios" ? "never" : undefined
       }
       contentContainerStyle={styles.scrollContent}
+      keyboardDismissMode="on-drag"
       keyboardShouldPersistTaps="handled"
       removeClippedSubviews={false}
       showsVerticalScrollIndicator={false}
       style={styles.scroll}
     >
       <View style={styles.placeCard}>
-        <View style={styles.placeCardInner}>
+        <View
+          style={[
+            styles.placeCardInner,
+            placeSwitcher &&
+              placeSwitcher.options.length > 1 &&
+              styles.placeCardInnerWithSwitcher,
+          ]}
+        >
           {placePhotoUrl ? (
             <Image
               contentFit="cover"
@@ -181,6 +266,60 @@ export function WriteReviewEditorial(props: WriteReviewEditorialProps) {
             ) : null}
           </View>
         </View>
+
+        {placeSwitcher && placeSwitcher.options.length > 1 ? (
+          <ScrollView
+            alwaysBounceVertical={false}
+            bounces={false}
+            overScrollMode="never"
+            contentContainerStyle={styles.placeSwitcherContent}
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={styles.placeSwitcherScroll}
+          >
+            {placeSwitcher.options.map((option, index) => {
+              const active = index === placeSwitcher.activeIndex;
+              return (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: active }}
+                  key={option.id}
+                  onPress={() => placeSwitcher.onSelectIndex(index)}
+                  style={({ pressed }) => [
+                    styles.placeSwitcherChip,
+                    active && styles.placeSwitcherChipActive,
+                    pressed && styles.placeSwitcherChipPressed,
+                  ]}
+                >
+                  {option.photoUrl ? (
+                    <Image
+                      contentFit="cover"
+                      source={{ uri: option.photoUrl }}
+                      style={styles.placeSwitcherThumb}
+                    />
+                  ) : (
+                    <View style={[styles.placeSwitcherThumb, styles.placeSwitcherThumbFallback]}>
+                      <Ionicons
+                        color={fecaTheme.colors.muted}
+                        name="cafe-outline"
+                        size={12}
+                      />
+                    </View>
+                  )}
+                  <Text
+                    numberOfLines={1}
+                    style={[
+                      styles.placeSwitcherLabel,
+                      active && styles.placeSwitcherLabelActive,
+                    ]}
+                  >
+                    {option.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        ) : null}
       </View>
 
       {isManualPlace ? (
@@ -198,7 +337,7 @@ export function WriteReviewEditorial(props: WriteReviewEditorialProps) {
         {[1, 2, 3, 4, 5].map((value) => (
           <Pressable
             key={value}
-            hitSlop={6}
+            hitSlop={10}
             onPress={() => onRatingChange(value)}
           >
             <Ionicons
@@ -220,7 +359,7 @@ export function WriteReviewEditorial(props: WriteReviewEditorialProps) {
           maxLength={NOTE_MAX}
           multiline
           onChangeText={(t) => onNoteChange(t.slice(0, NOTE_MAX))}
-          placeholder="Describí el ambiente, el tostado y el servicio…"
+          placeholder="Describí tu experiencia…"
           placeholderTextColor={fecaTheme.colors.muted}
           style={styles.noteInput}
           textAlignVertical="top"
@@ -254,7 +393,7 @@ export function WriteReviewEditorial(props: WriteReviewEditorialProps) {
                 />
                 <Pressable
                   accessibilityLabel="Quitar foto"
-                  hitSlop={6}
+                  hitSlop={12}
                   onPress={() => removePhotoAt(slot)}
                   style={styles.photoRemove}
                 >
@@ -304,7 +443,7 @@ export function WriteReviewEditorial(props: WriteReviewEditorialProps) {
       <View style={styles.optionalSection}>
         <Text style={styles.optionalEyebrow}>DETALLES (OPCIONAL)</Text>
         <Text style={styles.optionalHint}>
-          Tocá solo lo que quieras compartir; no hace falta completar nada.
+          Toca solo lo que quieras compartir; no hace falta completar nada.
         </Text>
 
         <View style={styles.optionalBlock}>
@@ -351,6 +490,18 @@ export function WriteReviewEditorial(props: WriteReviewEditorialProps) {
 
         <View style={styles.optionalBlock}>
           <Text style={styles.optionalLabel}>En el lugar</Text>
+          {visibleCustomTags.length > 0 ? (
+            <View style={styles.chipRow}>
+              {visibleCustomTags.map((tag) => (
+                <Chip
+                  key={tag}
+                  label={tag}
+                  onPress={() => toggleCustomPlaceTag(tag)}
+                  selected={selectedCustomTags.includes(tag)}
+                />
+              ))}
+            </View>
+          ) : null}
           <View style={styles.chipRow}>
             <Chip
               label="Estacionamiento"
@@ -382,29 +533,70 @@ export function WriteReviewEditorial(props: WriteReviewEditorialProps) {
               selected={richDraft.noiseLevel === 1}
             />
           </View>
+          {showTagInput ? (
+            <View style={styles.customTagInputRow}>
+              <TextInput
+                autoFocus
+                maxLength={32}
+                onChangeText={setNewTagInput}
+                onSubmitEditing={submitCustomTag}
+                placeholder="Ej. Terraza cubierta"
+                placeholderTextColor={fecaTheme.colors.muted}
+                returnKeyType="done"
+                style={styles.customTagInput}
+                value={newTagInput}
+              />
+              <Pressable
+                accessibilityRole="button"
+                onPress={submitCustomTag}
+                style={({ pressed }) => [
+                  styles.customTagAddBtn,
+                  pressed && styles.customTagAddBtnPressed,
+                ]}
+              >
+                <Text style={styles.customTagAddBtnLabel}>Agregar</Text>
+              </Pressable>
+            </View>
+          ) : (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setShowTagInput(true)}
+              style={({ pressed }) => [
+                styles.addTagChip,
+                pressed && styles.addTagChipPressed,
+              ]}
+            >
+              <Ionicons color={fecaTheme.colors.primary} name="add" size={14} />
+              <Text style={styles.addTagChipLabel}>Agregar tag</Text>
+            </Pressable>
+          )}
         </View>
       </View>
 
-      <Pressable
-        accessibilityRole="button"
-        disabled={isSaving}
-        onPress={onPublish}
-        style={({ pressed }) => [
-          styles.publishBtn,
-          pressed && styles.publishBtnPressed,
-          isSaving && styles.publishBtnDisabled,
-        ]}
-      >
-        <Text style={styles.publishBtnLabel}>
-          {isSaving ? "PUBLICANDO…" : "PUBLICAR RESEÑA"}
-        </Text>
-      </Pressable>
+      {showInlineActions ? (
+        <>
+          <Pressable
+            accessibilityRole="button"
+            disabled={isSaving}
+            onPress={onPublish}
+            style={({ pressed }) => [
+              styles.publishBtn,
+              pressed && styles.publishBtnPressed,
+              isSaving && styles.publishBtnDisabled,
+            ]}
+          >
+            <Text style={styles.publishBtnLabel}>
+              {isSaving ? "PUBLICANDO…" : "PUBLICAR RESEÑA"}
+            </Text>
+          </Pressable>
 
-      <Text style={styles.disclaimer}>
-        Al publicar, aceptás nuestras normas editoriales y de comunidad.
-      </Text>
+          <Text style={styles.disclaimer}>
+            Al publicar, aceptas nuestras normas editoriales y de comunidad.
+          </Text>
 
-      <TextLinkButton label="Volver" onPress={onBackFromDetails} />
+          <TextLinkButton label="Volver" onPress={onBackFromDetails} />
+        </>
+      ) : null}
     </ScrollView>
   );
 }
@@ -433,8 +625,65 @@ const styles = StyleSheet.create({
     gap: fecaTheme.spacing.md,
     padding: fecaTheme.spacing.lg,
   },
+  placeCardInnerWithSwitcher: {
+    borderBottomLeftRadius: 0,
+    borderBottomRightRadius: 0,
+  },
+  placeSwitcherScroll: {
+    backgroundColor: fecaTheme.surfaces.low,
+    borderBottomLeftRadius: fecaTheme.radii.lg,
+    borderBottomRightRadius: fecaTheme.radii.lg,
+    borderTopColor: "rgba(50, 51, 48, 0.08)",
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  placeSwitcherContent: {
+    gap: fecaTheme.spacing.sm,
+    paddingBottom: fecaTheme.spacing.md,
+    paddingHorizontal: fecaTheme.spacing.lg,
+    paddingTop: fecaTheme.spacing.sm,
+  },
+  placeSwitcherChip: {
+    alignItems: "center",
+    backgroundColor: fecaTheme.surfaces.container,
+    borderColor: "transparent",
+    borderRadius: fecaTheme.radii.pill,
+    borderWidth: 1,
+    flexDirection: "row",
+    gap: fecaTheme.spacing.xs,
+    maxWidth: 160,
+    paddingHorizontal: fecaTheme.spacing.sm,
+    paddingVertical: 6,
+  },
+  placeSwitcherChipActive: {
+    backgroundColor: fecaTheme.surfaces.high,
+    borderColor: fecaTheme.colors.primary,
+  },
+  placeSwitcherChipPressed: {
+    opacity: 0.9,
+  },
+  placeSwitcherThumb: {
+    borderRadius: fecaTheme.radii.pill,
+    height: 22,
+    width: 22,
+  },
+  placeSwitcherThumbFallback: {
+    alignItems: "center",
+    backgroundColor: fecaTheme.surfaces.high,
+    justifyContent: "center",
+  },
+  placeSwitcherLabel: {
+    ...fecaTheme.typography.meta,
+    color: fecaTheme.colors.muted,
+    flexShrink: 1,
+    fontFamily: "PlusJakartaSans_500Medium",
+  },
+  placeSwitcherLabelActive: {
+    color: fecaTheme.colors.onSurface,
+    fontFamily: "PlusJakartaSans_600SemiBold",
+  },
   placeCircle: {
-    borderRadius: 999,
+    ...fecaTheme.outlines.photoOnLightUi,
+    borderRadius: fecaTheme.radii.pill,
     height: 64,
     width: 64,
   },
@@ -498,6 +747,59 @@ const styles = StyleSheet.create({
     flexWrap: "wrap",
     gap: fecaTheme.spacing.sm,
   },
+  addTagChip: {
+    alignItems: "center",
+    alignSelf: "flex-start",
+    backgroundColor: fecaTheme.surfaces.container,
+    borderColor: outlineGhost,
+    borderRadius: fecaTheme.radii.pill,
+    borderStyle: "dashed",
+    borderWidth: 1.5,
+    flexDirection: "row",
+    gap: fecaTheme.spacing.xs,
+    paddingHorizontal: fecaTheme.spacing.md,
+    paddingVertical: 10,
+  },
+  addTagChipPressed: {
+    opacity: 0.9,
+  },
+  addTagChipLabel: {
+    ...fecaTheme.typography.meta,
+    color: fecaTheme.colors.primary,
+    fontFamily: "PlusJakartaSans_600SemiBold",
+  },
+  customTagInputRow: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: fecaTheme.spacing.sm,
+  },
+  customTagInput: {
+    backgroundColor: fecaTheme.surfaces.low,
+    borderColor: fecaTheme.colors.outlineSoft,
+    borderRadius: fecaTheme.radii.sm,
+    borderWidth: 1,
+    color: fecaTheme.colors.onSurface,
+    flex: 1,
+    fontFamily: "PlusJakartaSans_500Medium",
+    fontSize: 15,
+    minHeight: 44,
+    paddingHorizontal: fecaTheme.spacing.md,
+    paddingVertical: fecaTheme.spacing.sm,
+  },
+  customTagAddBtn: {
+    backgroundColor: fecaTheme.colors.primaryDim,
+    borderRadius: fecaTheme.radii.pill,
+    paddingHorizontal: fecaTheme.spacing.md,
+    paddingVertical: 11,
+  },
+  customTagAddBtnPressed: {
+    opacity: 0.92,
+  },
+  customTagAddBtnLabel: {
+    ...fecaTheme.typography.meta,
+    color: fecaTheme.colors.surfaceBright,
+    fontFamily: "PlusJakartaSans_600SemiBold",
+  },
   experienceQuestion: {
     color: fecaTheme.colors.onSurface,
     fontFamily: "Newsreader_500Medium_Italic",
@@ -544,6 +846,7 @@ const styles = StyleSheet.create({
     color: fecaTheme.colors.muted,
     fontFamily: "PlusJakartaSans_500Medium",
     fontSize: 12,
+    ...fecaTheme.typography.tabularNums,
   },
   galleryHeader: {
     alignItems: "center",
@@ -577,15 +880,16 @@ const styles = StyleSheet.create({
     position: "relative",
   },
   galleryPhoto: {
+    ...fecaTheme.outlines.photoOnLightUi,
     aspectRatio: 1,
-    borderRadius: 999,
+    borderRadius: fecaTheme.radii.pill,
     maxWidth: 72,
     width: "100%",
   },
   photoRemove: {
     alignItems: "center",
     backgroundColor: "rgba(50,51,48,0.65)",
-    borderRadius: 999,
+    borderRadius: fecaTheme.radii.pill,
     height: 24,
     justifyContent: "center",
     position: "absolute",
@@ -597,7 +901,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     aspectRatio: 1,
     borderColor: outlineGhost,
-    borderRadius: 999,
+    borderRadius: fecaTheme.radii.pill,
     borderStyle: "dashed",
     borderWidth: 1.5,
     justifyContent: "center",
@@ -614,7 +918,7 @@ const styles = StyleSheet.create({
   emptySlot: {
     aspectRatio: 1,
     backgroundColor: fecaTheme.surfaces.high,
-    borderRadius: 999,
+    borderRadius: fecaTheme.radii.pill,
     maxWidth: 72,
     width: "100%",
   },

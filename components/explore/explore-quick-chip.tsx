@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { fecaTheme } from "@/theme/feca";
@@ -50,6 +50,7 @@ export function ExploreQuickChip({
         !strongOn && selected ? styles.softSelected : null,
         !selected ? { backgroundColor: idleBackgroundForTone(tone) } : null,
         pressed && styles.pressed,
+        pressed && styles.pressedScale,
       ]}
     >
       <View style={styles.inner}>
@@ -95,7 +96,7 @@ const styles = StyleSheet.create({
     backgroundColor: fecaTheme.colors.secondaryFixed,
   },
   strongSelected: {
-    backgroundColor: "#4d535e",
+    backgroundColor: fecaTheme.colors.primaryDim,
   },
   inner: {
     alignItems: "center",
@@ -120,5 +121,8 @@ const styles = StyleSheet.create({
   },
   pressed: {
     opacity: 0.88,
+  },
+  pressedScale: {
+    transform: [{ scale: fecaTheme.interaction.pressScale }],
   },
 });

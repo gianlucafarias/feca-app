@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { Redirect, router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -13,13 +13,13 @@ import {
   UIManager,
   View,
 } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { NearbyPlaceSearchResults } from "@/components/visit/nearby-place-search-results";
 import { VisitVisitedAtField } from "@/components/visit/visit-visited-at-field";
 import { WriteReviewEditorial } from "@/components/visit/write-review-editorial";
 import { FormField } from "@/components/ui/form-field";
 import { PageBackground } from "@/components/ui/page-background";
+import { StackScreenHeader } from "@/components/ui/stack-screen-header";
 import {
   createManualPlaceApi,
   fetchNearbyPlaces,
@@ -27,7 +27,10 @@ import {
 } from "@/lib/api/places";
 import { createVisitApi } from "@/lib/api/visits";
 import { useKeyboardBottomInset } from "@/hooks/use-keyboard-bottom-inset";
+import { useVisitPlaceTags } from "@/hooks/use-visit-place-tags";
 import { toVisitYyyyMmDd } from "@/lib/format";
+import { createEmptyRichVisitDraft } from "@/lib/visit/empty-rich-draft";
+import { ensureVisitPlaceTags } from "@/lib/storage/visit-place-tags";
 import { useAuth } from "@/providers/auth-provider";
 import { fecaTheme } from "@/theme/feca";
 import type { PlaceCategory, RichVisitDraft } from "@/types/feca";
@@ -48,7 +51,6 @@ type SelectedPlace = {
 const DEBOUNCE_MS = 400;
 
 export default function NewVisitScreen() {
-  const insets = useSafeAreaInsets();
   const { session } = useAuth();
 
   const params = useLocalSearchParams<{
@@ -76,17 +78,7 @@ export default function NewVisitScreen() {
   const [manualAddress, setManualAddress] = useState("");
   const [isSaving, setIsSaving] = useState(false);
   const [visitedAt, setVisitedAt] = useState(() => toVisitYyyyMmDd(new Date()));
-  const [richDraft, setRichDraft] = useState<RichVisitDraft>({
-    orderedItems: "",
-    wouldReturn: null,
-    noiseLevel: null,
-    wifiQuality: null,
-    waitLevel: null,
-    priceTier: null,
-    photoUris: [],
-    hasParking: null,
-    petFriendly: null,
-  });
+  const [richDraft, setRichDraft] = useState<RichVisitDraft>(createEmptyRichVisitDraft);
 
   const [searchResults, setSearchResults] = useState<NearbyPlace[]>([]);
   const [isSearching, setIsSearching] = useState(false);
@@ -100,6 +92,18 @@ export default function NewVisitScreen() {
   const city = session?.user.city ?? "";
   const cityGooglePlaceId = session?.user.cityGooglePlaceId;
   const accessToken = session?.accessToken;
+  const userId = session?.user.id;
+  const placeKey =
+    selectedPlace?.googlePlaceId ?? params.googlePlaceId ?? undefined;
+  const {
+    addCustomTag,
+    availableTags,
+    persistSelectedTags,
+  } = useVisitPlaceTags({
+    accessToken,
+    placeKey: step === "details" ? placeKey : undefined,
+    userId,
+  });
 
   useEffect(() => {
     if (UIManager.setLayoutAnimationEnabledExperimental) {
@@ -298,6 +302,10 @@ export default function NewVisitScreen() {
         petFriendly: richDraft.petFriendly === true ? true : undefined,
         hasParking: richDraft.hasParking === true ? true : undefined,
         placeId: place.id,
+        placeDetailTags:
+          richDraft.customPlaceTags.length > 0
+            ? richDraft.customPlaceTags
+            : undefined,
         priceTier: richDraft.priceTier ?? undefined,
         rating,
         tags,
@@ -305,6 +313,14 @@ export default function NewVisitScreen() {
         waitLevel: richDraft.waitLevel ?? undefined,
         wifiQuality: richDraft.wifiQuality ?? undefined,
         wouldReturn: richDraft.wouldReturn ?? undefined,
+      }).then(async () => {
+        if (userId) {
+          await persistSelectedTags(richDraft.customPlaceTags);
+          if (googlePlaceId) {
+            await ensureVisitPlaceTags(userId, googlePlaceId, richDraft.customPlaceTags);
+          }
+          await ensureVisitPlaceTags(userId, place.id, richDraft.customPlaceTags);
+        }
       });
     })()
       .then(() => {
@@ -331,6 +347,7 @@ export default function NewVisitScreen() {
   };
 
   const writeReviewProps = {
+    availableCustomPlaceTags: availableTags,
     belowNoteSlot: (
       <VisitVisitedAtField onChangeYyyyMmDd={setVisitedAt} valueYyyyMmDd={visitedAt} />
     ),
@@ -338,6 +355,7 @@ export default function NewVisitScreen() {
     isSaving,
     manualAddress,
     note,
+    onAddCustomPlaceTag: addCustomTag,
     onBackFromDetails: backFromDetails,
     onManualAddressChange: setManualAddress,
     onNoteChange: setNote,
@@ -360,25 +378,7 @@ export default function NewVisitScreen() {
     <PageBackground>
       <View style={styles.root}>
         {step === "search" ? (
-          <View style={[styles.topBar, { paddingTop: insets.top + 8 }]}>
-            <Pressable
-              onPress={() => router.back()}
-              style={styles.backButton}
-            >
-              <Ionicons
-                color={fecaTheme.colors.onSurface}
-                name="chevron-back"
-                size={18}
-              />
-            </Pressable>
-            <Pressable onPress={() => router.back()} style={styles.closeButton}>
-              <Ionicons
-                color={fecaTheme.colors.onSurface}
-                name="close"
-                size={20}
-              />
-            </Pressable>
-          </View>
+          <StackScreenHeader leadingIcon="close" title="¿Dónde fuiste?" />
         ) : null}
 
         {step === "search" ? (
@@ -387,7 +387,6 @@ export default function NewVisitScreen() {
             style={styles.searchKav}
           >
             <View style={styles.stepWrap}>
-              <Text style={styles.title}>Donde fuiste?</Text>
               <FormField
                 autoCapitalize="words"
                 autoCorrect={false}
@@ -396,6 +395,9 @@ export default function NewVisitScreen() {
                 value={query}
               />
               <ScrollView
+                alwaysBounceVertical={false}
+                bounces={false}
+                overScrollMode="never"
                 contentContainerStyle={{
                   flexGrow: 1,
                   paddingBottom:
@@ -421,37 +423,25 @@ export default function NewVisitScreen() {
         ) : null}
 
         {step === "details" ? (
-          <View
-            style={[styles.detailsColumn, { paddingTop: insets.top }]}
-          >
-            <View style={styles.editorialHeader}>
-              <Pressable
-                accessibilityLabel="Cerrar"
-                hitSlop={10}
-                onPress={() => router.back()}
-                style={styles.headerSideBtn}
-              >
-                <Ionicons
-                  color={fecaTheme.colors.onSurface}
-                  name="close"
-                  size={22}
-                />
-              </Pressable>
-              <Text numberOfLines={1} style={styles.editorialHeaderTitle}>
-                Escribir reseña
-              </Text>
-              <Pressable
-                accessibilityLabel="Publicar reseña"
-                disabled={isSaving}
-                hitSlop={8}
-                onPress={handlePublish}
-                style={styles.headerSideBtn}
-              >
-                <Text style={styles.editorialPostLabel}>
-                  {isSaving ? "…" : "PUBLICAR"}
-                </Text>
-              </Pressable>
-            </View>
+          <View style={styles.detailsColumn}>
+            <StackScreenHeader
+              leadingIcon="close"
+              right={
+                <Pressable
+                  accessibilityLabel="Publicar reseña"
+                  accessibilityRole="button"
+                  accessibilityState={{ disabled: isSaving }}
+                  disabled={isSaving}
+                  hitSlop={12}
+                  onPress={handlePublish}
+                >
+                  <Text style={styles.editorialPostLabel}>
+                    {isSaving ? "…" : "PUBLICAR"}
+                  </Text>
+                </Pressable>
+              }
+              title="Escribir reseña"
+            />
 
             {Platform.OS === "android" ? (
               <KeyboardAvoidingView
@@ -504,27 +494,6 @@ const styles = StyleSheet.create({
   detailsKav: {
     flex: 1,
   },
-  editorialHeader: {
-    alignItems: "center",
-    flexDirection: "row",
-    justifyContent: "space-between",
-    paddingBottom: fecaTheme.spacing.xs,
-    paddingHorizontal: fecaTheme.spacing.md,
-  },
-  headerSideBtn: {
-    alignItems: "center",
-    justifyContent: "center",
-    minWidth: 56,
-    paddingVertical: 4,
-  },
-  editorialHeaderTitle: {
-    color: fecaTheme.colors.onSurface,
-    flex: 1,
-    fontFamily: "Newsreader_500Medium_Italic",
-    fontSize: 18,
-    lineHeight: 24,
-    textAlign: "center",
-  },
   editorialPostLabel: {
     color: fecaTheme.colors.onSurface,
     fontFamily: "PlusJakartaSans_600SemiBold",
@@ -541,34 +510,6 @@ const styles = StyleSheet.create({
   },
   searchScroll: {
     flex: 1,
-  },
-  topBar: {
-    alignItems: "center",
-    flexDirection: "row",
-    justifyContent: "space-between",
-    paddingHorizontal: fecaTheme.spacing.xl,
-  },
-  backButton: {
-    alignItems: "center",
-    backgroundColor: fecaTheme.surfaces.high,
-    borderRadius: fecaTheme.radii.pill,
-    height: 36,
-    justifyContent: "center",
-    width: 36,
-  },
-  title: {
-    ...fecaTheme.typography.headline,
-    color: fecaTheme.colors.onSurface,
-    marginBottom: fecaTheme.spacing.lg,
-    marginTop: fecaTheme.spacing.xl,
-  },
-  closeButton: {
-    alignItems: "center",
-    backgroundColor: fecaTheme.surfaces.high,
-    borderRadius: fecaTheme.radii.pill,
-    height: 40,
-    justifyContent: "center",
-    width: 40,
   },
   successWrap: {
     alignItems: "center",

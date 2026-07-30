@@ -1,6 +1,6 @@
 import type { ApiUserPublic, ApiUserPublicProfile } from "@/types/api";
 
-import { getApiBaseUrl, parseError } from "./base";
+import { apiFetch, getApiBaseUrl, parseError } from "./base";
 
 type UserEnvelope = {
   user?: ApiUserPublic;
@@ -77,7 +77,7 @@ export async function fetchUserById(
   userId: string,
   accessToken: string,
 ): Promise<ApiUserPublicProfile> {
-  const response = await fetch(
+  const response = await apiFetch(
     `${getApiBaseUrl()}/v1/users/${encodeURIComponent(userId)}`,
     {
       headers: { Authorization: `Bearer ${accessToken}` },
@@ -143,7 +143,7 @@ export async function searchUsersByUsername(
   if (params.limit != null) search.set("limit", String(params.limit));
   if (params.offset != null) search.set("offset", String(params.offset));
 
-  const response = await fetch(
+  const response = await apiFetch(
     `${getApiBaseUrl()}/v1/users/search?${search.toString()}`,
     {
       headers: { Authorization: `Bearer ${accessToken}` },

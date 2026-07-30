@@ -1,4 +1,4 @@
-import { getApiBaseUrl, parseError } from "./base";
+import { apiFetch, getApiBaseUrl, parseError } from "./base";
 
 /** Contrato nuevo: solo `{ "following": boolean }`. Se tolera `social.following` legacy. */
 type FollowResponse = {
@@ -12,7 +12,7 @@ export async function followUser(
   userId: string,
   accessToken: string,
 ): Promise<boolean> {
-  const response = await fetch(
+  const response = await apiFetch(
     `${getApiBaseUrl()}/v1/users/${encodeURIComponent(userId)}/follow`,
     {
       method: "POST",
@@ -40,7 +40,7 @@ export async function unfollowUser(
   userId: string,
   accessToken: string,
 ): Promise<boolean> {
-  const response = await fetch(
+  const response = await apiFetch(
     `${getApiBaseUrl()}/v1/users/${encodeURIComponent(userId)}/follow`,
     {
       method: "DELETE",

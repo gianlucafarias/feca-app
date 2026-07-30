@@ -206,6 +206,10 @@ export function normalizePlaceDetail(raw: Record<string, unknown>): PlaceDetail 
     address: String(raw.address ?? base.address),
     lat: Number(raw.lat ?? base.lat ?? 0),
     lng: Number(raw.lng ?? base.lng ?? 0),
+    googleMapsUri:
+      (raw.googleMapsUri as string | undefined) ??
+      (raw.google_maps_uri as string | undefined) ??
+      base.googleMapsUri,
     types: (Array.isArray(raw.types)
       ? raw.types
       : base.types ?? []) as string[],
@@ -247,5 +251,11 @@ export function normalizePlaceDetail(raw: Record<string, unknown>): PlaceDetail 
     reviews: reviewsNorm ?? base.reviews,
     fecaReviews,
     social,
+    hiddenFromApp:
+      raw.hiddenFromApp != null
+        ? Boolean(raw.hiddenFromApp)
+        : raw.hidden_from_app != null
+          ? Boolean(raw.hidden_from_app)
+          : base.hiddenFromApp,
   };
 }

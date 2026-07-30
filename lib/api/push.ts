@@ -1,4 +1,4 @@
-import { getApiBaseUrl, parseError } from "./base";
+import { apiFetch, getApiBaseUrl, parseError } from "./base";
 
 type RegisterExpoPushTokenInput = {
   installationId: string;
@@ -12,7 +12,7 @@ export async function registerExpoPushToken(
   accessToken: string,
   input: RegisterExpoPushTokenInput,
 ): Promise<void> {
-  const response = await fetch(`${getApiBaseUrl()}/v1/me/push-tokens`, {
+  const response = await apiFetch(`${getApiBaseUrl()}/v1/me/push-tokens`, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${accessToken}`,
@@ -20,10 +20,6 @@ export async function registerExpoPushToken(
     },
     body: JSON.stringify(input),
   });
-
-  if (response.status === 404 || response.status === 501) {
-    return;
-  }
 
   if (!response.ok) {
     throw new Error(await parseError(response));
@@ -34,7 +30,7 @@ export async function revokeExpoPushInstallation(
   accessToken: string,
   installationId: string,
 ): Promise<void> {
-  const response = await fetch(
+  const response = await apiFetch(
     `${getApiBaseUrl()}/v1/me/push-tokens/${encodeURIComponent(installationId)}`,
     {
       method: "DELETE",
@@ -43,10 +39,6 @@ export async function revokeExpoPushInstallation(
       },
     },
   );
-
-  if (response.status === 404 || response.status === 501) {
-    return;
-  }
 
   if (!response.ok) {
     throw new Error(await parseError(response));

@@ -10,6 +10,7 @@ import type {
 
 import {
   ApiRequestError,
+  apiFetch,
   getApiBaseUrl,
   parseApiErrorJson,
   parseError,
@@ -68,7 +69,7 @@ export async function createGroup(
   accessToken: string,
   body: CreateGroupBody,
 ): Promise<ApiGroup> {
-  const response = await fetch(`${getApiBaseUrl()}/v1/groups`, {
+  const response = await apiFetch(`${getApiBaseUrl()}/v1/groups`, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${accessToken}`,
@@ -89,7 +90,7 @@ export async function createGroup(
 export async function fetchMyGroups(
   accessToken: string,
 ): Promise<GroupsListResponse> {
-  const response = await fetch(`${getApiBaseUrl()}/v1/me/groups`, {
+  const response = await apiFetch(`${getApiBaseUrl()}/v1/me/groups`, {
     headers: { Authorization: `Bearer ${accessToken}` },
   });
 
@@ -120,11 +121,7 @@ type FriendsPublicPlansResponse = {
   total: number;
 };
 
-/**
- * Planes con visibilidad pública donde participa alguien que el usuario sigue.
- * `404` / `405` / `501`: se interpreta como ruta aún no disponible → lista vacía.
- * Otros `!ok` (p. ej. `403`, `500`): lanza `ApiRequestError`. `401`: `ApiRequestError`.
- */
+/** Planes públicos donde participa alguien que el usuario sigue. */
 export async function fetchFriendsPublicPlans(
   accessToken: string,
   params?: { limit?: number; offset?: number },
@@ -135,21 +132,13 @@ export async function fetchFriendsPublicPlans(
   const qs = search.toString();
   const url = `${getApiBaseUrl()}/v1/me/friends/public-group-plans${qs ? `?${qs}` : ""}`;
 
-  const response = await fetch(url, {
+  const response = await apiFetch(url, {
     headers: { Authorization: `Bearer ${accessToken}` },
   });
 
   if (response.status === 401) {
     const { message, code } = await parseApiErrorJson(response);
     throw new ApiRequestError(message, response.status, code);
-  }
-
-  if (
-    response.status === 404 ||
-    response.status === 405 ||
-    response.status === 501
-  ) {
-    return { plans: [], total: 0 };
   }
 
   if (!response.ok) {
@@ -200,7 +189,7 @@ export async function fetchGroup(
   groupId: string,
   accessToken: string,
 ): Promise<ApiGroup> {
-  const response = await fetch(
+  const response = await apiFetch(
     `${getApiBaseUrl()}/v1/groups/${encodeURIComponent(groupId)}`,
     {
       headers: { Authorization: `Bearer ${accessToken}` },
@@ -220,7 +209,7 @@ export async function updateGroup(
   accessToken: string,
   body: PatchGroupBody,
 ): Promise<ApiGroup> {
-  const response = await fetch(
+  const response = await apiFetch(
     `${getApiBaseUrl()}/v1/groups/${encodeURIComponent(groupId)}`,
     {
       method: "PATCH",
@@ -246,7 +235,7 @@ export async function leaveGroup(
   groupId: string,
   accessToken: string,
 ): Promise<ApiGroup | null> {
-  const response = await fetch(
+  const response = await apiFetch(
     `${getApiBaseUrl()}/v1/groups/${encodeURIComponent(groupId)}/leave`,
     {
       method: "POST",
@@ -270,7 +259,7 @@ export async function addGroupEventApi(
   accessToken: string,
   body: AddGroupEventBody,
 ): Promise<ApiGroupEvent> {
-  const response = await fetch(
+  const response = await apiFetch(
     `${getApiBaseUrl()}/v1/groups/${encodeURIComponent(groupId)}/events`,
     {
       method: "POST",
@@ -309,7 +298,7 @@ export async function addGroupMembers(
   accessToken: string,
   body: AddGroupMembersBody,
 ): Promise<ApiGroup> {
-  const response = await fetch(
+  const response = await apiFetch(
     `${getApiBaseUrl()}/v1/groups/${encodeURIComponent(groupId)}/members`,
     {
       method: "POST",
@@ -334,7 +323,7 @@ export async function joinGroupByCode(
   accessToken: string,
   body: JoinGroupBody,
 ): Promise<ApiGroup> {
-  const response = await fetch(`${getApiBaseUrl()}/v1/groups/join`, {
+  const response = await apiFetch(`${getApiBaseUrl()}/v1/groups/join`, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${accessToken}`,
@@ -360,7 +349,7 @@ export async function setGroupEventRsvp(
   accessToken: string,
   body: RsvpBody,
 ): Promise<ApiGroup> {
-  const response = await fetch(
+  const response = await apiFetch(
     `${getApiBaseUrl()}/v1/groups/${encodeURIComponent(groupId)}/events/${encodeURIComponent(eventId)}/rsvp`,
     {
       method: "POST",

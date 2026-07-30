@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { Modal, Pressable, FlatList, ActivityIndicator, StyleSheet, Text, View } from "react-native";
 
 import { addPlaceToDiaryApi, fetchMyDiaries } from "@/lib/api/diaries";
@@ -91,6 +91,9 @@ export function AddToDiarySheet({
             </View>
           ) : (
             <FlatList
+              alwaysBounceVertical={false}
+              bounces={false}
+              overScrollMode="never"
               contentContainerStyle={styles.list}
               data={apiDiaries}
               keyExtractor={(diary) => diary.id}

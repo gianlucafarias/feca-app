@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import type { BottomTabBarProps } from "@react-navigation/bottom-tabs";
 import { BlurView } from "expo-blur";
 import * as Haptics from "expo-haptics";
@@ -76,7 +76,7 @@ export function FloatingTabBar({
           }
         }}
         onLongPress={() => navigation.emit({ type: "tabLongPress", target: route.key })}
-        style={styles.tab}
+        style={({ pressed }) => [styles.tab, pressed && styles.tabPressed]}
       >
         <View style={styles.tabIconWrap}>
           {focused ? <View style={styles.activeOrb} /> : null}
@@ -122,7 +122,7 @@ export function FloatingTabBar({
                 });
                 router.push("/visit/new");
               }}
-              style={styles.actionWrap}
+              style={({ pressed }) => [styles.actionWrap, pressed && styles.actionWrapPressed]}
             >
               <LinearGradient
                 colors={[
@@ -181,7 +181,7 @@ const styles = StyleSheet.create({
   },
   activeOrb: {
     backgroundColor: fecaTheme.colors.primaryFixed,
-    borderRadius: 20,
+    borderRadius: fecaTheme.radii.pill,
     height: 40,
     position: "absolute",
     width: 40,
@@ -198,12 +198,18 @@ const styles = StyleSheet.create({
     color: fecaTheme.colors.primary,
     fontFamily: "PlusJakartaSans_600SemiBold",
   },
+  tabPressed: {
+    transform: [{ scale: fecaTheme.interaction.pressScale }],
+  },
   actionWrap: {
     marginHorizontal: fecaTheme.spacing.xs,
   },
+  actionWrapPressed: {
+    transform: [{ scale: fecaTheme.interaction.pressScale }],
+  },
   action: {
     alignItems: "center",
-    borderRadius: 28,
+    borderRadius: fecaTheme.radii.lg,
     height: 56,
     justifyContent: "center",
     width: 56,

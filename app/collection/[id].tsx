@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { Image } from "expo-image";
 import { useFocusEffect } from "@react-navigation/native";
 import { Redirect, router, useLocalSearchParams } from "expo-router";
@@ -162,6 +162,9 @@ export default function CollectionDetailScreen() {
         </View>
       ) : (
         <ScrollView
+          alwaysBounceVertical={false}
+          bounces={false}
+          overScrollMode="never"
           contentContainerStyle={styles.scroll}
           showsVerticalScrollIndicator={false}
         >
@@ -269,6 +272,7 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   visitImg: {
+    ...fecaTheme.outlines.photoOnLightUi,
     borderRadius: fecaTheme.radii.sm,
     height: 48,
     width: 48,

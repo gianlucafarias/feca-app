@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { Redirect, router } from "expo-router";
 import { useEffect, useState } from "react";
 import {
@@ -13,6 +13,7 @@ import {
 import { FormField } from "@/components/ui/form-field";
 import { GradientButton } from "@/components/ui/gradient-button";
 import { PageBackground } from "@/components/ui/page-background";
+import { StackScreenHeader } from "@/components/ui/stack-screen-header";
 import { createDiaryApi } from "@/lib/api/diaries";
 import { useAuth } from "@/providers/auth-provider";
 import { fecaTheme } from "@/theme/feca";
@@ -66,18 +67,10 @@ export default function NewDiaryScreen() {
           if (step === "success") router.back();
         }}
       >
-        <View style={styles.topBar}>
-          <Pressable onPress={() => router.back()} style={styles.navButton}>
-            <Ionicons color={fecaTheme.colors.onSurface} name="chevron-back" size={18} />
-          </Pressable>
-          <Pressable onPress={() => router.back()} style={styles.navButton}>
-            <Ionicons color={fecaTheme.colors.onSurface} name="close" size={20} />
-          </Pressable>
-        </View>
+        <StackScreenHeader leadingIcon="close" title="Nueva guía" topInset="none" />
 
         {step === "form" ? (
           <View style={styles.stepWrap}>
-            <Text style={styles.title}>Nueva guía</Text>
             <Text style={styles.subtitle}>
               Una mini guía curada: título, intro y orden de paradas.
             </Text>
@@ -121,31 +114,10 @@ const styles = StyleSheet.create({
   root: {
     flex: 1,
   },
-  topBar: {
-    alignItems: "center",
-    flexDirection: "row",
-    justifyContent: "space-between",
-    paddingHorizontal: fecaTheme.spacing.xl,
-    paddingTop: fecaTheme.spacing.xl,
-  },
-  navButton: {
-    alignItems: "center",
-    backgroundColor: fecaTheme.surfaces.high,
-    borderRadius: fecaTheme.radii.pill,
-    height: 36,
-    justifyContent: "center",
-    width: 36,
-  },
   stepWrap: {
     flex: 1,
     paddingBottom: fecaTheme.spacing.xl,
     paddingHorizontal: fecaTheme.spacing.xl,
-  },
-  title: {
-    ...fecaTheme.typography.headline,
-    color: fecaTheme.colors.onSurface,
-    marginBottom: fecaTheme.spacing.xs,
-    marginTop: fecaTheme.spacing.xl,
   },
   subtitle: {
     ...fecaTheme.typography.body,
@@ -153,6 +125,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 20,
     marginBottom: fecaTheme.spacing.lg,
+    marginTop: fecaTheme.spacing.xs,
   },
   fieldGap: {
     height: fecaTheme.spacing.md,

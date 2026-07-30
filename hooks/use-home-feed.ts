@@ -24,8 +24,10 @@ export function useHomeFeed(options: {
   lat?: number;
   lng?: number;
   cityGooglePlaceId?: string;
+  /** Origen para header de telemetría (`FECA_PLACES_ORIGIN_HEADER`). */
+  feedOrigin?: string;
 }) {
-  const { accessToken, mode, lat, lng, cityGooglePlaceId } = options;
+  const { accessToken, mode, lat, lng, cityGooglePlaceId, feedOrigin } = options;
   const [apiItems, setApiItems] = useState<FeedItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -52,7 +54,7 @@ export function useHomeFeed(options: {
         mode,
         lat,
         lng,
-        origin: "home_feed",
+        origin: feedOrigin ?? "home_feed",
         ...(mode === "city" && trimmedPlaceId
           ? { cityGooglePlaceId: trimmedPlaceId }
           : {}),
@@ -67,7 +69,7 @@ export function useHomeFeed(options: {
     } finally {
       setIsLoading(false);
     }
-  }, [accessToken, cityGooglePlaceId, lat, lng, mode]);
+  }, [accessToken, cityGooglePlaceId, feedOrigin, lat, lng, mode]);
 
   useEffect(() => {
     setIsLoading(true);

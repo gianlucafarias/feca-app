@@ -89,6 +89,8 @@ export type RichVisitDraft = {
   hasParking: boolean | null;
   /** Opcional: apto mascotas. */
   petFriendly: boolean | null;
+  /** Tags personalizados del usuario/lugar (p. ej. «Terraza», «Enchufes»). */
+  customPlaceTags: string[];
 };
 
 export type TastePreference = {

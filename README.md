@@ -1,54 +1,102 @@
-# FECA
+# FECA Mobile
 
-Mobile app prototype for discovering, saving, and reviewing coffee shops and brunch spots.
+FECA is a mobile product for discovering places, saving recommendations,
+publishing reviews and diaries, and coordinating plans with friends.
 
-## Project docs
+This repository contains the Expo/React Native client. The production API lives
+in the separate `feca-backend` repository.
 
-- Design system: [DESIGN.md](./DESIGN.md)
-- Places/backend architecture: [docs/places-backend.md](./docs/places-backend.md)
-- Social auth architecture: [docs/social-auth-architecture.md](./docs/social-auth-architecture.md)
+## Status
 
-## App setup
-
-1. Install dependencies
-
-   ```bash
-   npm install
-   ```
-
-2. Start the app
-
-   ```bash
-   npx expo start
-   ```
-
-## Google sign-in test
-
-1. Copy `.env.example` to `.env`
-2. Set:
-
-   - `EXPO_PUBLIC_API_BASE_URL`
-   - `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`
-   - `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID`
-   - `EXPO_PUBLIC_GOOGLE_IOS_URL_SCHEME`
-
-3. Create a development build
-
-   ```bash
-   npx expo run:ios
-   ```
-
-   or
-
-   ```bash
-   npx expo run:android
-   ```
-
-`@react-native-google-signin/google-signin` does not work in Expo Go.
+The application is in pre-release hardening. TypeScript, lint, unit tests, Expo
+Doctor, dependency policy, and iOS/Android production exports are automated.
+Store release still requires the external checks documented in
+[the production checklist](./docs/production-release-checklist.md).
 
 ## Stack
 
-- Expo
-- React Native
+- Expo SDK 54 and React Native
 - Expo Router
 - TypeScript
+- Native Google sign-in
+- Expo Notifications
+- Vitest and ESLint
+
+## Requirements
+
+- Node.js 22 or newer
+- npm
+- Xcode for local iOS builds
+- Android Studio for local Android builds
+- A reachable FECA backend
+
+## Local setup
+
+```bash
+git clone https://github.com/gianlucafarias/feca-app.git
+cd feca-app
+npm ci
+cp .env.example .env
+npx expo start
+```
+
+Fill the required values described in [`.env.example`](./.env.example).
+Never commit `.env`, signing credentials, service-account files, or native
+provisioning profiles.
+
+Google sign-in and push notifications require a native development build; they
+do not provide a representative production test in Expo Go:
+
+```bash
+npx expo run:ios
+# or
+npx expo run:android
+```
+
+## Quality gates
+
+```bash
+npm run typecheck
+npm run lint -- --max-warnings=0
+npm test
+npm run release:check
+```
+
+`release:check` runs the complete gate and creates production exports for both
+mobile platforms.
+
+## Project structure
+
+```text
+app/          Expo Router screens and navigation
+components/   Reusable product and UI components
+hooks/        Client-side flows and integrations
+lib/          API clients, domain helpers, and storage
+providers/    Authentication and application state
+theme/        FECA design tokens
+docs/         API contracts, architecture, and release runbooks
+```
+
+## Documentation
+
+- [Design system](./DESIGN.md)
+- [Production release checklist](./docs/production-release-checklist.md)
+- [Backend API contract](./docs/backend-api-contract.md)
+- [Places integration](./docs/places-backend.md)
+- [Social/auth architecture](./docs/social-auth-architecture.md)
+- [Expo push setup](./docs/expo-push-setup.md)
+
+## Security
+
+See [SECURITY.md](./SECURITY.md). Do not report vulnerabilities or leaked
+credentials in a public issue.
+
+## Contributing
+
+See [CONTRIBUTING.md](./CONTRIBUTING.md).
+
+## License
+
+Copyright © 2026 Gianluca Palmier. All rights reserved. See
+[LICENSE](./LICENSE). Public source visibility does not grant permission to
+copy, redistribute, or create derivative works.

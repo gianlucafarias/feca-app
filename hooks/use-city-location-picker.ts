@@ -6,14 +6,20 @@ import {
   useRef,
   useState,
 } from "react";
+import { Keyboard } from "react-native";
 
 import {
+  arePlausibleGpsCoords,
   fetchCitiesAutocomplete,
   fetchCityResolve,
   fetchCityReverseFromCoords,
   type ApiCanonicalCity,
 } from "@/lib/api/cities";
 import { logCityChange } from "@/lib/debug/city-change-debug";
+import {
+  isReverseCityNotFoundError,
+  reverseGeocodeLocalityPlaceId,
+} from "@/lib/google/reverse-geocode-city";
 
 type ExpoLocationModule = typeof import("expo-location");
 
@@ -41,11 +47,94 @@ async function loadExpoLocation(): Promise<ExpoLocationModule> {
   return import("expo-location");
 }
 
+function readCoordsFromPosition(
+  position: { coords: { latitude: number; longitude: number } } | null,
+): { lat: number; lng: number } | null {
+  if (!position) {
+    return null;
+  }
+  const lat = Number(position.coords.latitude);
+  const lng = Number(position.coords.longitude);
+  if (!arePlausibleGpsCoords(lat, lng)) {
+    return null;
+  }
+  return { lat, lng };
+}
+
+async function resolveCityFromDeviceCoords(
+  accessToken: string,
+  lat: number,
+  lng: number,
+  origin: string,
+): Promise<ApiCanonicalCity> {
+  try {
+    return await fetchCityReverseFromCoords(accessToken, lat, lng, { origin });
+  } catch (error) {
+    if (!isReverseCityNotFoundError(error)) {
+      throw error;
+    }
+
+    logCityChange("GPS reverse FECA miss, fallback Google Geocoding", {
+      lat,
+      lng,
+      message: error instanceof Error ? error.message : String(error),
+    });
+
+    const { placeId, label } = await reverseGeocodeLocalityPlaceId(lat, lng);
+    const canonical = await fetchCityResolve(accessToken, placeId, { origin });
+    logCityChange("GPS reverse Google+resolve OK", {
+      pickedPlaceId: placeId,
+      label,
+      city: canonical.city,
+      cityGooglePlaceId: canonical.cityGooglePlaceId,
+      lat: canonical.lat,
+      lng: canonical.lng,
+    });
+    return canonical;
+  }
+}
+
+async function readDeviceCoords(
+  Location: ExpoLocationModule,
+): Promise<{ lat: number; lng: number }> {
+  try {
+    const current = await Location.getCurrentPositionAsync({
+      accuracy: Location.Accuracy.Balanced,
+    });
+    const fromCurrent = readCoordsFromPosition(current);
+    if (fromCurrent) {
+      return fromCurrent;
+    }
+  } catch {
+    // Probamos la última posición conocida.
+  }
+
+  const lastKnown = await Location.getLastKnownPositionAsync();
+  const fromLast = readCoordsFromPosition(lastKnown);
+  if (fromLast) {
+    return fromLast;
+  }
+
+  throw new Error(
+    "No pudimos obtener tu ubicación. Activa el GPS, busca un lugar con mejor señal o elige la ciudad de la lista.",
+  );
+}
+
 function mapLocationNativeError(error: unknown): Error {
   const message = error instanceof Error ? error.message : String(error);
   if (message.includes("ExpoLocation") || message.includes("native module")) {
     return new Error(
-      "Actualizá la app de desarrollo (npx expo run:android) para usar mapas y ubicación.",
+      "Actualiza la app de desarrollo (npx expo run:android) para usar mapas y ubicación.",
+    );
+  }
+  if (isReverseCityNotFoundError(error)) {
+    return new Error(
+      "No encontramos una ciudad para tu ubicación. Escríbela en el buscador o prueba de nuevo con mejor señal GPS.",
+    );
+  }
+  if (/geocoding|google geocoding/i.test(message)) {
+    return new Error(
+      "No pudimos interpretar tu ubicación. Escribe la ciudad manualmente.",
     );
   }
   return error instanceof Error ? error : new Error(message);
@@ -292,6 +381,7 @@ export function useCityLocationPicker(options: UseCityLocationPickerOptions) {
 
   const onPickCitySuggestion = useCallback(
     async (item: ApiCanonicalCity) => {
+      Keyboard.dismiss();
       clearBlurTimer();
       setSuggestions([]);
       setSuggestionsError(null);
@@ -300,7 +390,7 @@ export function useCityLocationPicker(options: UseCityLocationPickerOptions) {
 
       try {
         if (!accessToken?.trim()) {
-          setSubmitError("Iniciá sesión para elegir una ciudad.");
+          setSubmitError("Inicia sesión para elegir una ciudad.");
           return;
         }
 
@@ -355,8 +445,10 @@ export function useCityLocationPicker(options: UseCityLocationPickerOptions) {
   );
 
   const fillFromCurrentLocation = useCallback(async () => {
+    Keyboard.dismiss();
+
     if (!accessToken) {
-      setSubmitError("Iniciá sesión para usar la ubicación con FECA.");
+      setSubmitError("Inicia sesión para usar la ubicación con FECA.");
       return;
     }
 
@@ -372,15 +464,14 @@ export function useCityLocationPicker(options: UseCityLocationPickerOptions) {
         );
       }
 
-      const position = await Location.getCurrentPositionAsync({
-        accuracy: Location.Accuracy.Balanced,
-      });
+      const { lat, lng } = await readDeviceCoords(Location);
+      logCityChange("GPS coords", { lat, lng });
 
-      const canonical = await fetchCityReverseFromCoords(
+      const canonical = await resolveCityFromDeviceCoords(
         accessToken,
-        position.coords.latitude,
-        position.coords.longitude,
-        { origin },
+        lat,
+        lng,
+        origin,
       );
 
       setCitySearchArmed(true);
@@ -422,7 +513,7 @@ export function useCityLocationPicker(options: UseCityLocationPickerOptions) {
       !Number.isFinite(draft.lng)
     ) {
       throw new Error(
-        "Elegí una ciudad de la lista o usá tu ubicación actual.",
+        "Elige una ciudad de la lista o usa tu ubicación actual.",
       );
     }
 

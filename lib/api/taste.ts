@@ -1,6 +1,6 @@
 import type { ApiTasteOption, ApiTasteProfile } from "@/types/api";
 
-import { getApiBaseUrl, parseError } from "./base";
+import { apiFetch, getApiBaseUrl, parseError } from "./base";
 
 type TasteResponse = {
   taste: ApiTasteProfile;
@@ -11,7 +11,7 @@ type TasteOptionsResponse = {
 };
 
 export async function fetchTasteOptions(): Promise<ApiTasteOption[]> {
-  const response = await fetch(`${getApiBaseUrl()}/v1/taste-options`);
+  const response = await apiFetch(`${getApiBaseUrl()}/v1/taste-options`);
 
   if (!response.ok) {
     throw new Error(await parseError(response));
@@ -24,7 +24,7 @@ export async function fetchTasteOptions(): Promise<ApiTasteOption[]> {
 export async function fetchMyTaste(
   accessToken: string,
 ): Promise<ApiTasteProfile> {
-  const response = await fetch(`${getApiBaseUrl()}/v1/me/taste`, {
+  const response = await apiFetch(`${getApiBaseUrl()}/v1/me/taste`, {
     headers: { Authorization: `Bearer ${accessToken}` },
   });
 
@@ -40,7 +40,7 @@ export async function updateMyTaste(
   accessToken: string,
   selectedIds: string[],
 ): Promise<ApiTasteProfile> {
-  const response = await fetch(`${getApiBaseUrl()}/v1/me/taste`, {
+  const response = await apiFetch(`${getApiBaseUrl()}/v1/me/taste`, {
     method: "PATCH",
     headers: {
       Authorization: `Bearer ${accessToken}`,
@@ -61,7 +61,7 @@ export async function fetchUserTaste(
   userId: string,
   accessToken: string,
 ): Promise<ApiTasteProfile> {
-  const response = await fetch(
+  const response = await apiFetch(
     `${getApiBaseUrl()}/v1/users/${encodeURIComponent(userId)}/taste`,
     {
       headers: { Authorization: `Bearer ${accessToken}` },

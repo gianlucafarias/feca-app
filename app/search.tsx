@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { Redirect, router, useLocalSearchParams } from "expo-router";
 import {
   useCallback,
@@ -13,7 +13,6 @@ import {
   FlatList,
   Platform,
   StyleSheet,
-  Text,
   TextInput,
   View,
 } from "react-native";
@@ -22,6 +21,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { DiaryCard } from "@/components/cards/diary-card";
 import { NearbyPlaceCard } from "@/components/cards/nearby-place-card";
 import { UserFollowRow } from "@/components/cards/user-follow-row";
+import { PlaceCurationSheet } from "@/components/admin/place-curation-sheet";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageBackground } from "@/components/ui/page-background";
 import { paddingBottomStackScreen } from "@/components/ui/screen-padding";
@@ -73,6 +73,7 @@ export default function SearchScreen() {
   const [places, setPlaces] = useState<NearbyPlace[]>([]);
   const [guides, setGuides] = useState<CafeDiary[]>([]);
   const [peopleResults, setPeopleResults] = useState<ApiUserPublic[]>([]);
+  const [curationTarget, setCurationTarget] = useState<NearbyPlace | null>(null);
 
   const [query, setQuery] = useState("");
   const deferredQuery = useDeferredValue(query);
@@ -82,7 +83,6 @@ export default function SearchScreen() {
 
   const [guidesLoading, setGuidesLoading] = useState(false);
   const [guidesError, setGuidesError] = useState<string | null>(null);
-  const [guidesUsedFallback, setGuidesUsedFallback] = useState(false);
 
   const [peopleLoading, setPeopleLoading] = useState(false);
 
@@ -183,7 +183,6 @@ export default function SearchScreen() {
       setGuides([]);
       setGuidesLoading(false);
       setGuidesError(null);
-      setGuidesUsedFallback(false);
       return;
     }
 
@@ -193,14 +192,12 @@ export default function SearchScreen() {
         try {
           const res = await searchPublicDiaries(accessToken, { q, limit: 25 });
           setGuides(res.diaries.map(mapApiDiaryToCafeDiary));
-          setGuidesUsedFallback(res.usedFallback);
           setGuidesError(null);
         } catch (err) {
           const message =
             err instanceof Error ? err.message : "No se pudieron cargar las guías";
           setGuidesError(message);
           setGuides([]);
-          setGuidesUsedFallback(false);
         } finally {
           setGuidesLoading(false);
         }
@@ -388,7 +385,7 @@ export default function SearchScreen() {
 
     return (
       <EmptyState
-        description="Probá con otras palabras."
+        description="Prueba con otras palabras."
         icon="search-outline"
         title="Sin resultados"
       />
@@ -404,6 +401,9 @@ export default function SearchScreen() {
       <View style={styles.screenWrap}>
         <StackScreenHeader title="Buscar" titleAlignment="leading" />
         <FlatList<SearchListRow>
+          alwaysBounceVertical={false}
+          bounces={false}
+          overScrollMode="never"
           contentContainerStyle={[
             styles.listContent,
             !queryReady && styles.listContentIdle,
@@ -454,18 +454,18 @@ export default function SearchScreen() {
                 />
               </View>
 
-              {searchMode === "guides" && guidesUsedFallback && queryReady ? (
-                <Text style={styles.fallbackHint}>
-                  Coincidencias entre tus guías públicas hasta que haya búsqueda global
-                  en el servidor.
-                </Text>
-              ) : null}
             </View>
           }
           removeClippedSubviews={false}
           renderItem={({ item }) => {
             if (searchMode === "places") {
-              return <NearbyPlaceCard place={item as NearbyPlace} />;
+              const place = item as NearbyPlace;
+              return (
+                <NearbyPlaceCard
+                  onAdminCurationPress={() => setCurationTarget(place)}
+                  place={place}
+                />
+              );
             }
             if (searchMode === "guides") {
               return <DiaryCard diary={item as CafeDiary} />;
@@ -484,6 +484,21 @@ export default function SearchScreen() {
             );
           }}
           showsVerticalScrollIndicator={false}
+        />
+        <PlaceCurationSheet
+          accessToken={accessToken}
+          onClose={() => setCurationTarget(null)}
+          place={
+            curationTarget
+              ? {
+                  address: curationTarget.address,
+                  googlePlaceId: curationTarget.googlePlaceId,
+                  name: curationTarget.name,
+                  photoUrl: curationTarget.photoUrl,
+                }
+              : null
+          }
+          visible={Boolean(curationTarget)}
         />
       </View>
     </PageBackground>
@@ -507,11 +522,6 @@ const styles = StyleSheet.create({
     marginBottom: fecaTheme.spacing.md,
   },
   segmentWrap: {
-    marginBottom: fecaTheme.spacing.sm,
-  },
-  fallbackHint: {
-    ...fecaTheme.typography.meta,
-    color: fecaTheme.colors.muted,
     marginBottom: fecaTheme.spacing.sm,
   },
   searchShell: {

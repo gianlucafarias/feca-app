@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { Image } from "expo-image";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
@@ -301,6 +301,7 @@ const styles = StyleSheet.create({
     gap: fecaTheme.spacing.sm,
   },
   photoThumb: {
+    ...fecaTheme.outlines.photoOnLightUi,
     borderRadius: fecaTheme.radii.sm,
     height: 72,
     width: 72,

@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
@@ -8,6 +8,8 @@ import type { ImageSourcePropType } from "react-native";
 import {
   AccessibilityInfo,
   ActivityIndicator,
+  Alert,
+  Linking,
   NativeScrollEvent,
   NativeSyntheticEvent,
   Pressable,
@@ -20,6 +22,7 @@ import {
 import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { GradientButton } from "@/components/ui/gradient-button";
 import { PageBackground } from "@/components/ui/page-background";
 import { getOnboardingRouteForSession } from "@/lib/auth/onboarding-route";
 import { useAuth } from "@/providers/auth-provider";
@@ -28,6 +31,18 @@ import { fecaTheme } from "@/theme/feca";
 
 /** Lienzo único del onboarding (sin gradientes): mismo tono que `PageBackground`. */
 const ONBOARDING_CANVAS = fecaTheme.colors.background;
+
+/**
+ * Paleta del login, elegida en OKLCH y exportada a sRGB para React Native:
+ * ink oklch(0.276 0.007 95.327), muted oklch(0.486 0.012 87.525),
+ * accent oklch(0.569 0.204 284.297), accentSoft oklch(0.951 0.026 293.16).
+ */
+const AUTH_PALETTE = {
+  accent: "#6F5BE8",
+  accentSoft: "#EFECFF",
+  ink: "#292824",
+  muted: "#625F58",
+} as const;
 
 type SlideDef = {
   step: string;
@@ -39,30 +54,47 @@ type SlideDef = {
 };
 
 const BLOOMINGO_LOTTIE = require("../../assets/animations/bloomingo.json");
+const GOOGLE_MARK_SOURCE = {
+  uri: "data:image/png;base64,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",
+} as const;
 
 /** Pausa entre el final de un ciclo y el reinicio (solo si no está “Reducir movimiento”). */
 const BLOOMINGO_LOOP_PAUSE_MS = 1800;
+const TERMS_URL = process.env.EXPO_PUBLIC_TERMS_URL?.trim() ?? "";
+const PRIVACY_URL = process.env.EXPO_PUBLIC_PRIVACY_URL?.trim() ?? "";
+
+async function openLegalDocument(url: string, label: string) {
+  if (!url) {
+    Alert.alert(label, "Este documento todavía no está configurado.");
+    return;
+  }
+  try {
+    await Linking.openURL(url);
+  } catch {
+    Alert.alert(label, "No pudimos abrir el documento. Inténtalo de nuevo.");
+  }
+}
 
 const SLIDES: SlideDef[] = [
   {
     step: "1",
     kicker: "Qué hace FECA",
-    title: "Registrá cada salida\na un lugar",
-    body: "Cafés, bares y restaurantes: anotá la visita con nota y estrellas cuando volvés.",
+    title: "Registra cada salida\na un lugar",
+    body: "Cafés, bares y restaurantes: anota la visita con nota y estrellas cuando vuelves.",
     image: require("../../assets/images/onboarding/onboarding-1.jpg"),
   },
   {
     step: "2",
     kicker: "Listas",
-    title: "Guardá lo que\nquerés ir a probar",
-    body: "Armá listas y recorridos para vos o para compartir.",
+    title: "Guarda lo que\nquieres ir a probar",
+    body: "Arma listas y recorridos para ti o para compartir.",
     image: require("../../assets/images/onboarding/onboarding-2.jpg"),
   },
   {
     step: "3",
     kicker: "Tu red",
-    title: "Mirá lo que visitan\ntus amigos",
-    body: "Un feed con visitas y recomendaciones de la gente que seguís.",
+    title: "Mira lo que visitan\ntus amigos",
+    body: "Un feed con visitas y recomendaciones de la gente que sigues.",
     image: require("../../assets/images/onboarding/onboarding-3.jpg"),
   },
 ];
@@ -70,6 +102,10 @@ const SLIDES: SlideDef[] = [
 export default function WelcomeScreen() {
   const insets = useSafeAreaInsets();
   const { width: slideWidth, height: windowHeight } = useWindowDimensions();
+  const authHeroSize = Math.max(
+    220,
+    Math.min(260, slideWidth - fecaTheme.spacing.xxl * 2, windowHeight * 0.3),
+  );
 
   const { clearError, errorMessage, isSigningIn, signInWithGoogle } = useAuth();
   const { resetDraft, updateDraft } = useOnboarding();
@@ -184,7 +220,6 @@ export default function WelcomeScreen() {
     }
   };
 
-  const activeSlide = SLIDES[slideIndex] ?? SLIDES[0];
   const slideFooterReserve =
     insets.bottom + fecaTheme.spacing.xl * 2 + 54 + fecaTheme.spacing.lg + 12;
 
@@ -199,6 +234,9 @@ export default function WelcomeScreen() {
         {stage === "slides" ? (
           <View style={[styles.slidesShell, { height: windowHeight }]}>
             <ScrollView
+              alwaysBounceVertical={false}
+              bounces={false}
+              overScrollMode="never"
               ref={scrollRef}
               decelerationRate="fast"
               horizontal
@@ -219,6 +257,7 @@ export default function WelcomeScreen() {
                     source={slide.image}
                     style={[
                       StyleSheet.absoluteFillObject,
+                      fecaTheme.outlines.photoOnLightUi,
                       { height: windowHeight, width: slideWidth },
                     ]}
                     transition={220}
@@ -251,7 +290,7 @@ export default function WelcomeScreen() {
               <View style={styles.topBar}>
                 <Text style={styles.slideWordmark}>feca</Text>
                 <Pressable
-                  accessibilityHint="Pasá directo a iniciar sesión con Google"
+                  accessibilityHint="Pasa directo a iniciar sesión con Google"
                   accessibilityLabel="Ir al inicio de sesión"
                   accessibilityRole="button"
                   hitSlop={12}
@@ -288,7 +327,7 @@ export default function WelcomeScreen() {
                 accessibilityHint={
                   slideIndex === SLIDES.length - 1
                     ? "Abre la pantalla para entrar con Google"
-                    : "Pasá a la siguiente pantalla del recorrido"
+                    : "Pasa a la siguiente pantalla del recorrido"
                 }
                 accessibilityLabel={
                   slideIndex === SLIDES.length - 1 ? "Comenzar" : "Siguiente pantalla"
@@ -324,22 +363,31 @@ export default function WelcomeScreen() {
                 accessibilityHint="Vuelve al recorrido de tres pantallas"
                 accessibilityLabel="Volver al recorrido"
                 accessibilityRole="button"
-                hitSlop={12}
                 onPress={() => setStage("slides")}
                 style={({ pressed }) => [
-                  styles.skipHit,
-                  pressed && styles.skipPressed,
+                  styles.authBackButton,
+                  pressed && styles.authBackButtonPressed,
                 ]}
               >
-                <Text style={styles.skipLabel}>Volver</Text>
+                <Ionicons
+                  color={AUTH_PALETTE.accent}
+                  name="chevron-back"
+                  size={20}
+                  style={styles.authBackIcon}
+                />
+                <Text style={styles.authBackLabel}>Volver</Text>
               </Pressable>
             </View>
 
-            <View
-              style={[
+            <ScrollView
+              alwaysBounceVertical={false}
+              bounces={false}
+              contentContainerStyle={[
                 styles.authColumn,
-                { paddingBottom: insets.bottom + fecaTheme.spacing.xl },
+                { paddingBottom: insets.bottom + fecaTheme.spacing.lg },
               ]}
+              overScrollMode="never"
+              showsVerticalScrollIndicator={false}
             >
               <Animated.View
                 entering={FadeIn.duration(400).delay(20)}
@@ -352,8 +400,12 @@ export default function WelcomeScreen() {
 
               <Animated.View
                 entering={FadeInDown.duration(420).delay(40)}
-                style={styles.authLottieWrap}
+                style={[
+                  styles.authLottieWrap,
+                  { height: authHeroSize, width: authHeroSize },
+                ]}
               >
+                <View pointerEvents="none" style={styles.authLottieHalo} />
                 <LottieView
                   ref={lottieRef}
                   autoPlay={!reduceMotion}
@@ -370,10 +422,11 @@ export default function WelcomeScreen() {
                 entering={FadeIn.duration(360).delay(100)}
                 style={styles.authCopyWrap}
               >
-                <Text style={styles.kickerLine}>Ingresar</Text>
-                <Text style={[styles.slideTitle, styles.authLoginTitle]}>Bienvenido a feca</Text>
+                <Text accessibilityRole="header" style={styles.authLoginTitle}>
+                  Tu diario de lugares empieza aquí
+                </Text>
                 <Text style={styles.authLoginBody}>
-                  Ingresá con tu cuenta de Google para ver lugares cerca y comenzar a explorar.
+                  Guarda dónde estuviste, qué te gustó y qué recomendarías.
                 </Text>
               </Animated.View>
 
@@ -381,52 +434,60 @@ export default function WelcomeScreen() {
                 entering={FadeIn.duration(360).delay(160)}
                 style={styles.authActionsStack}
               >
-                <Pressable
+                <GradientButton
+                  accessibilityHint="Abre Google para iniciar sesión en FECA"
+                  accessibilityLabel="Continuar con Google"
                   accessibilityRole="button"
                   disabled={isSigningIn}
-                  onPress={() => {
-                    void handleGoogleSignIn();
-                  }}
-                  style={({ pressed }) => [
-                    styles.ctaMain,
-                    pressed && !isSigningIn
-                      ? styles.ctaMainPressedFill
-                      : styles.ctaMainFill,
-                    isSigningIn && styles.googleBtnDisabled,
-                  ]}
-                >
-                  <View style={styles.ctaInner}>
-                    {isSigningIn ? (
+                  label={isSigningIn ? "Conectando…" : "Continuar con Google"}
+                  labelStyle={styles.googleAuthLabel}
+                  leading={
+                    isSigningIn ? (
                       <ActivityIndicator
-                        color={fecaTheme.colors.onPrimary}
+                        color={fecaTheme.colors.onSurfaceVariant}
                         size="small"
                       />
                     ) : (
-                      <Ionicons
-                        color={fecaTheme.colors.onPrimary}
-                        name="logo-google"
-                        size={20}
+                      <Image
+                        accessibilityIgnoresInvertColors
+                        contentFit="contain"
+                        source={GOOGLE_MARK_SOURCE}
+                        style={styles.googleMarkImage}
                       />
-                    )}
-                    <Text style={styles.ctaMainLabel}>
-                      {isSigningIn
-                        ? "Conectando con Google…"
-                        : "Continuar con Google"}
-                    </Text>
-                  </View>
-                </Pressable>
-
-                <Text style={styles.loginHint}>
-                  Al ingresar aceptás nuestros Términos y condiciones que nadie lee.
-                </Text>
+                    )
+                  }
+                  onPress={() => {
+                    void handleGoogleSignIn();
+                  }}
+                />
 
                 {errorMessage ? (
-                  <View style={styles.errorBanner}>
+                  <View accessibilityRole="alert" style={styles.errorBanner}>
                     <Text style={styles.errorText}>{errorMessage}</Text>
                   </View>
                 ) : null}
+
+                <Text style={styles.loginHint}>
+                  Al continuar, aceptas nuestros{" "}
+                  <Text
+                    accessibilityRole="link"
+                    onPress={() => void openLegalDocument(TERMS_URL, "Términos y condiciones")}
+                    style={styles.loginHintLink}
+                  >
+                    Términos y condiciones
+                  </Text>{" "}
+                  y la{" "}
+                  <Text
+                    accessibilityRole="link"
+                    onPress={() => void openLegalDocument(PRIVACY_URL, "Política de privacidad")}
+                    style={styles.loginHintLink}
+                  >
+                    Política de privacidad
+                  </Text>
+                  .
+                </Text>
               </Animated.View>
-            </View>
+            </ScrollView>
           </Animated.View>
         )}
       </View>
@@ -547,6 +608,7 @@ const styles = StyleSheet.create({
   },
   slideCtaPressed: {
     backgroundColor: "rgba(255,255,255,0.88)",
+    transform: [{ scale: fecaTheme.interaction.pressScale }],
   },
   slideCtaLabel: {
     color: fecaTheme.colors.primary,
@@ -569,31 +631,51 @@ const styles = StyleSheet.create({
     overflow: "visible",
     paddingBottom: fecaTheme.spacing.sm,
   },
-  /** Login: solo acción derecha; el wordmark va centrado sobre la animación. */
+  /** Login: navegación convencional de iOS, alineada con el contenido. */
   authTopBar: {
     alignItems: "center",
     flexDirection: "row",
-    justifyContent: "flex-end",
+    justifyContent: "flex-start",
     paddingHorizontal: fecaTheme.spacing.lg,
-    paddingBottom: fecaTheme.spacing.sm,
+  },
+  authBackButton: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: fecaTheme.spacing.xxs,
+    minHeight: 44,
+    minWidth: 72,
+  },
+  authBackButtonPressed: {
+    opacity: 0.72,
+    transform: [{ scale: fecaTheme.interaction.pressScale }],
+  },
+  /** Ionicons reserva aire a la izquierda; compensa el punto visual del chevron. */
+  authBackIcon: {
+    marginLeft: -4,
+  },
+  authBackLabel: {
+    ...fecaTheme.typography.bodyStrong,
+    color: AUTH_PALETTE.accent,
+    fontSize: 15,
+    lineHeight: 20,
   },
   authHeroLogoWrap: {
     alignItems: "center",
     alignSelf: "stretch",
-    marginBottom: fecaTheme.spacing.md,
+    marginBottom: fecaTheme.spacing.xs,
     overflow: "visible",
     paddingHorizontal: fecaTheme.spacing.xs,
   },
   /** Marca principal del login; padding extra evita que la «f» itálica quede recortada. */
   authHeroWordmark: {
     ...fecaTheme.typography.logo,
-    color: fecaTheme.colors.onSurface,
-    fontSize: 62,
+    color: AUTH_PALETTE.ink,
+    fontSize: 40,
     includeFontPadding: false,
-    lineHeight: 76,
+    lineHeight: 48,
     paddingLeft: fecaTheme.spacing.md,
     paddingRight: fecaTheme.spacing.md,
-    paddingVertical: fecaTheme.spacing.xs,
+    paddingVertical: fecaTheme.spacing.xxs,
     textAlign: "center",
   },
   skipHit: {
@@ -607,24 +689,6 @@ const styles = StyleSheet.create({
     ...fecaTheme.typography.meta,
     color: fecaTheme.colors.muted,
     fontFamily: "PlusJakartaSans_600SemiBold",
-  },
-  kickerLine: {
-    fontFamily: "Newsreader_500Medium_Italic",
-    fontSize: 15,
-    letterSpacing: 0.2,
-    color: fecaTheme.colors.muted,
-  },
-  slideTitle: {
-    color: fecaTheme.colors.onSurface,
-    fontFamily: "Newsreader_700Bold",
-    fontSize: 34,
-    letterSpacing: -0.55,
-    lineHeight: 38,
-    marginTop: fecaTheme.spacing.xs,
-  },
-  /** En login el `gap` del bloque ya separa kicker / título. */
-  authLoginTitle: {
-    marginTop: 0,
   },
   dots: {
     alignItems: "center",
@@ -645,7 +709,7 @@ const styles = StyleSheet.create({
   },
   ctaMainPressedFill: {
     backgroundColor: fecaTheme.colors.primaryDim,
-    transform: [{ scale: 0.99 }],
+    transform: [{ scale: fecaTheme.interaction.pressScale }],
   },
   ctaInner: {
     alignItems: "center",
@@ -664,54 +728,81 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   authColumn: {
-    flex: 1,
-    justifyContent: "flex-end",
+    flexGrow: 1,
     minHeight: 0,
     paddingHorizontal: fecaTheme.spacing.lg,
-    paddingTop: fecaTheme.spacing.xs,
+    paddingTop: 0,
   },
-  /** Hero Lottie: grande, anclado abajo junto al copy y al CTA. */
+  /** La mascota es el único hero; el halo retoma su violeta sin teñir todo el lienzo. */
   authLottieWrap: {
     alignItems: "center",
-    alignSelf: "stretch",
-    aspectRatio: 1,
-    flexShrink: 1,
-    maxHeight: 560,
-    maxWidth: 600,
-    transform: [{ translateX: fecaTheme.spacing.xl }],
-    width: "100%",
+    alignSelf: "center",
+    justifyContent: "center",
+    position: "relative",
+  },
+  authLottieHalo: {
+    backgroundColor: AUTH_PALETTE.accentSoft,
+    borderRadius: fecaTheme.radii.pill,
+    height: "78%",
+    left: "11%",
+    position: "absolute",
+    top: "11%",
+    width: "78%",
   },
   authLottie: {
-    flex: 1,
+    height: "100%",
     width: "100%",
   },
   authCopyWrap: {
-    gap: fecaTheme.spacing.xs,
+    alignItems: "center",
+    gap: 10,
     marginBottom: fecaTheme.spacing.lg,
-    marginTop: fecaTheme.spacing.sm,
-    paddingBottom: 0,
-    paddingTop: 0,
+    marginTop: fecaTheme.spacing.xs,
+  },
+  authLoginTitle: {
+    color: AUTH_PALETTE.ink,
+    fontFamily: "Newsreader_700Bold",
+    fontSize: 32,
+    includeFontPadding: false,
+    letterSpacing: -0.45,
+    lineHeight: 36,
+    maxWidth: 320,
+    textAlign: "center",
   },
   authLoginBody: {
-    ...fecaTheme.typography.body,
-    color: fecaTheme.colors.onSurfaceVariant,
-    fontSize: 17,
-    lineHeight: 26,
-    maxWidth: 340,
+    color: AUTH_PALETTE.muted,
+    fontFamily: "PlusJakartaSans_400Regular",
+    fontSize: 16,
+    lineHeight: 24,
+    maxWidth: 328,
+    textAlign: "center",
   },
   authActionsStack: {
+    alignSelf: "stretch",
     gap: fecaTheme.spacing.sm,
-    paddingTop: 0,
   },
-  googleBtnDisabled: {
-    opacity: 0.55,
+  googleMarkImage: {
+    height: 20,
+    width: 20,
+  },
+  googleAuthLabel: {
+    fontFamily: "GoogleSans_500Medium",
+    fontSize: 14,
+    letterSpacing: 0,
+    lineHeight: 20,
   },
   loginHint: {
-    ...fecaTheme.typography.meta,
-    color: fecaTheme.colors.muted,
-    lineHeight: 20,
-    paddingHorizontal: fecaTheme.spacing.sm,
+    color: AUTH_PALETTE.muted,
+    fontFamily: "PlusJakartaSans_500Medium",
+    fontSize: 12,
+    lineHeight: 18,
+    paddingHorizontal: fecaTheme.spacing.md,
     textAlign: "center",
+  },
+  loginHintLink: {
+    color: AUTH_PALETTE.ink,
+    fontFamily: "PlusJakartaSans_600SemiBold",
+    textDecorationLine: "underline",
   },
   errorBanner: {
     alignSelf: "stretch",

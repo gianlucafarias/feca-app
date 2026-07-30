@@ -68,7 +68,7 @@ export function useNearbyPlaces(options: {
   );
 
   useEffect(() => {
-    void load();
+    void load(Date.now());
   }, [load]);
 
   const refresh = useCallback(() => {

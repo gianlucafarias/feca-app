@@ -1,6 +1,6 @@
 import type { ApiNotification } from "@/types/api";
 
-import { getApiBaseUrl, parseError } from "./base";
+import { apiFetch, getApiBaseUrl, parseError } from "./base";
 
 type NotificationsResponse = {
   notifications: ApiNotification[];
@@ -18,7 +18,7 @@ export async function fetchNotifications(
   const qs = search.toString();
   const url = `${getApiBaseUrl()}/v1/me/notifications${qs ? `?${qs}` : ""}`;
 
-  const response = await fetch(url, {
+  const response = await apiFetch(url, {
     headers: { Authorization: `Bearer ${accessToken}` },
   });
 
@@ -33,7 +33,7 @@ export async function markNotificationRead(
   notificationId: string,
   accessToken: string,
 ): Promise<void> {
-  const response = await fetch(
+  const response = await apiFetch(
     `${getApiBaseUrl()}/v1/me/notifications/${encodeURIComponent(notificationId)}/read`,
     {
       method: "POST",
@@ -49,7 +49,7 @@ export async function markNotificationRead(
 export async function markAllNotificationsRead(
   accessToken: string,
 ): Promise<void> {
-  const response = await fetch(
+  const response = await apiFetch(
     `${getApiBaseUrl()}/v1/me/notifications/read-all`,
     {
       method: "POST",

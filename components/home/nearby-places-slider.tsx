@@ -1,6 +1,5 @@
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { Image } from "expo-image";
-import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import {
   ActivityIndicator,
@@ -13,8 +12,16 @@ import {
 } from "react-native";
 
 import { EditorialCarouselCard } from "@/components/home/editorial-carousel-card";
+import { FecaRecommendedBadge } from "@/components/places/feca-recommended-badge";
+import { buildEditorialPill } from "@/lib/places/editorial-nearby-pill";
 import { getNearbyFriendRows } from "@/lib/places/nearby-friend-rows";
-import { fecaTheme, hexToRgba } from "@/theme/feca";
+import {
+  type NearbyContextTone,
+  type NearbyPlaceContextDisplay,
+  nearbyPlaceContextDisplay,
+  nearbyPlaceContextLine,
+} from "@/lib/places/nearby-place-context-line";
+import { fecaTheme } from "@/theme/feca";
 import type { NearbyPlace } from "@/types/places";
 
 const CARD_WIDTH = 208;
@@ -24,19 +31,6 @@ const ec = fecaTheme.homeEditorialCarousel;
 
 /** Ancho reservado a la derecha para “Ver mapa” (evita recorte por flex / clip del list) */
 const MAP_LINK_RESERVE = 118;
-
-const TYPE_LABELS: Record<string, string> = {
-  cafe: "Café",
-  restaurant: "Restaurante",
-  bakery: "Panadería",
-  bar: "Bar",
-  meal_takeaway: "Para llevar",
-};
-
-function formatPrimaryType(primaryType?: string) {
-  if (!primaryType) return null;
-  return TYPE_LABELS[primaryType] ?? primaryType.replace(/_/g, " ");
-}
 
 export type NearbyPlacesSliderCardLayout = "classic" | "editorial";
 
@@ -61,54 +55,15 @@ type NearbyPlacesSliderProps = {
   cardLayout?: NearbyPlacesSliderCardLayout;
 };
 
-function buildSliderChips(place: NearbyPlace): { text: string; kind: "open" | "social" }[] {
-  const out: { text: string; kind: "open" | "social" }[] = [];
-  if (place.openingChip?.trim()) {
-    out.push({ text: place.openingChip.trim(), kind: "open" });
-  }
-  for (const line of place.socialChips ?? []) {
-    const t = line.trim();
-    if (t) {
-      out.push({ text: t, kind: "social" });
-    }
-  }
-  return out.slice(0, 3);
-}
-
-function buildEditorialCaption(place: NearbyPlace): string {
-  const social = place.socialChips?.find((s) => s.trim())?.trim();
-  if (social) return social;
-  const open = place.openingChip?.trim();
-  if (open) return open;
-  const typeLabel = formatPrimaryType(place.primaryType);
-  if (typeLabel) {
-    return `${typeLabel} para descubrir hoy`;
-  }
-  return place.name;
-}
-
-/** Texto del pill cuando ya mostramos amigos arriba (no repetir socialChips). */
-function buildEditorialPillText(place: NearbyPlace, friendCount: number): string {
-  if (friendCount > 0) {
-    const open = place.openingChip?.trim();
-    if (open) {
-      return open;
-    }
-    const typeLabel = formatPrimaryType(place.primaryType);
-    if (typeLabel) {
-      return `${typeLabel} para descubrir hoy`;
-    }
-    return "Tu red pasó por acá";
-  }
-  return buildEditorialCaption(place);
-}
-
 function SliderCardClassic({ place }: { place: NearbyPlace }) {
-  const chips = buildSliderChips(place);
+  const context = nearbyPlaceContextDisplay(place);
+  const contextA11y = nearbyPlaceContextLine(place);
 
   return (
     <Pressable
-      accessibilityLabel={`${place.name}. ${place.address}`}
+      accessibilityLabel={
+        contextA11y ? `${place.name}. ${place.address}. ${contextA11y}` : `${place.name}. ${place.address}`
+      }
       accessibilityRole="button"
       onPress={() => router.push(`/place/${place.googlePlaceId}`)}
       style={styles.card}
@@ -129,47 +84,15 @@ function SliderCardClassic({ place }: { place: NearbyPlace }) {
             />
           </View>
         )}
-        {chips.length > 0 ? (
-          <>
-            <LinearGradient
-              colors={[
-                hexToRgba(fecaTheme.colors.onSurface, 0),
-                hexToRgba(fecaTheme.colors.onSurface, 0.35),
-                hexToRgba(fecaTheme.colors.onSurface, 0.82),
-              ]}
-              locations={[0, 0.45, 1]}
-              pointerEvents="none"
-              style={styles.photoGradient}
-            />
-            <View pointerEvents="none" style={styles.chipOverlay}>
-              <View style={styles.chipRow}>
-                {chips.map((c, i) => (
-                  <View
-                    key={`${place.googlePlaceId}-chip-${i}`}
-                    style={[
-                      styles.chip,
-                      c.kind === "open" ? styles.chipOpen : styles.chipSocial,
-                    ]}
-                  >
-                    <Text
-                      numberOfLines={2}
-                      style={[
-                        styles.chipText,
-                        c.kind === "open" ? styles.chipTextOpen : styles.chipTextSocial,
-                      ]}
-                    >
-                      {c.text}
-                    </Text>
-                  </View>
-                ))}
-              </View>
-            </View>
-          </>
-        ) : null}
         {place.rating != null ? (
           <View style={styles.ratingPill} accessibilityLabel={`Rating ${place.rating}`}>
             <Text style={styles.ratingValue}>{place.rating.toFixed(1)}</Text>
             <Ionicons color={fecaTheme.colors.onSurface} name="star" size={12} />
+          </View>
+        ) : null}
+        {place.fecaRecommendedBadge ? (
+          <View style={styles.recommendedBadgeWrap}>
+            <FecaRecommendedBadge compact label={place.fecaRecommendedBadge} />
           </View>
         ) : null}
       </View>
@@ -180,14 +103,54 @@ function SliderCardClassic({ place }: { place: NearbyPlace }) {
         <Text numberOfLines={2} style={styles.placeAddress}>
           {place.address}
         </Text>
+        {context ? (
+          <Text numberOfLines={1} style={styles.contextRow}>
+            <Text style={contextEmphasisStyle(context)}>{context.emphasis}</Text>
+            {context.rest ? (
+              <>
+                <Text style={styles.contextSep}> · </Text>
+                <Text style={styles.contextRest}>{context.rest}</Text>
+              </>
+            ) : null}
+          </Text>
+        ) : null}
       </View>
     </Pressable>
   );
 }
 
+function contextToneToStyle(tone: NearbyContextTone) {
+  switch (tone) {
+    case "hours":
+      return styles.contextEmphasisHours;
+    case "social":
+      return styles.contextEmphasisSocial;
+    case "self":
+      return styles.contextEmphasisSelf;
+    default:
+      return styles.contextEmphasisHint;
+  }
+}
+
+function contextEmphasisStyle(context: NearbyPlaceContextDisplay) {
+  if (context.tone === "self") {
+    return styles.contextEmphasisSelf;
+  }
+  const openAccent =
+    context.openNow &&
+    (context.tone === "hours" ||
+      (context.tone === "hint" && /abierto ahora/i.test(context.emphasis)));
+  if (openAccent) {
+    return styles.contextEmphasisOpenNow;
+  }
+  return contextToneToStyle(context.tone);
+}
+
 function SliderCardEditorial({ place, index }: { place: NearbyPlace; index: number }) {
   const friendRows = getNearbyFriendRows(place);
-  const pillText = buildEditorialPillText(place, friendRows.length);
+  const pill = buildEditorialPill(place, friendRows.length);
+  const hoursOpenAccent =
+    place.openNow === true && pill.tone === "hours";
   const ratingLine =
     place.rating != null ? `Valoración ${place.rating.toFixed(1)} de 5. ` : "";
   const friendsLine =
@@ -198,14 +161,17 @@ function SliderCardEditorial({ place, index }: { place: NearbyPlace; index: numb
       : "";
   return (
     <EditorialCarouselCard
-      accessibilityLabel={`${place.name}. ${friendsLine}${ratingLine}${pillText}`}
+      accessibilityLabel={`${place.name}. ${friendsLine}${ratingLine}${pill.text}`}
       captionText={place.name}
       fallbackIcon="cafe-outline"
       friendRows={friendRows}
       imageUrl={place.photoUrl}
       index={index}
       onPress={() => router.push(`/place/${place.googlePlaceId}`)}
-      pillText={pillText}
+      openNow={hoursOpenAccent}
+      pillText={pill.text}
+      pillTone={pill.tone}
+      recommendedBadge={place.fecaRecommendedBadge}
       sealText={
         place.rating != null ? place.rating.toFixed(1) : null
       }
@@ -300,6 +266,9 @@ export function NearbyPlacesSlider({
         </Text>
       ) : (
         <ScrollView
+          alwaysBounceVertical={false}
+          bounces={false}
+          overScrollMode="never"
           contentContainerStyle={styles.scrollContent}
           horizontal
           showsHorizontalScrollIndicator={false}
@@ -383,6 +352,7 @@ const styles = StyleSheet.create({
     width: CARD_WIDTH,
   },
   image: {
+    ...fecaTheme.outlines.photoOnLightUi,
     height: IMAGE_HEIGHT,
     width: CARD_WIDTH,
   },
@@ -390,24 +360,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     backgroundColor: fecaTheme.surfaces.high,
     justifyContent: "center",
-  },
-  photoGradient: {
-    bottom: 0,
-    height: 112,
-    left: 0,
-    position: "absolute",
-    right: 0,
-    zIndex: 1,
-  },
-  chipOverlay: {
-    bottom: 0,
-    left: 0,
-    paddingBottom: 10,
-    paddingHorizontal: 10,
-    paddingTop: 6,
-    position: "absolute",
-    right: 0,
-    zIndex: 2,
   },
   ratingPill: {
     alignItems: "center",
@@ -422,8 +374,15 @@ const styles = StyleSheet.create({
     top: 10,
     zIndex: 3,
   },
+  recommendedBadgeWrap: {
+    left: 10,
+    position: "absolute",
+    top: 10,
+    zIndex: 3,
+  },
   ratingValue: {
     ...fecaTheme.typography.meta,
+    ...fecaTheme.typography.tabularNums,
     color: fecaTheme.colors.onSurface,
     fontFamily: "PlusJakartaSans_600SemiBold",
     fontSize: 13,
@@ -445,35 +404,53 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 16,
   },
-  chipRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 8,
+  contextRow: {
+    flexShrink: 1,
+    marginTop: 2,
   },
-  chip: {
-    borderRadius: fecaTheme.radii.pill,
-    maxWidth: "100%",
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-  },
-  chipOpen: {
-    backgroundColor: "rgba(255, 255, 255, 0.96)",
-    borderWidth: 1,
-    borderColor: "rgba(76, 175, 128, 0.45)",
-  },
-  chipSocial: {
-    backgroundColor: "rgba(255, 255, 255, 0.94)",
-  },
-  chipText: {
+  contextEmphasisHours: {
+    ...fecaTheme.typography.tabularNums,
+    color: fecaTheme.colors.onSurface,
     fontFamily: "PlusJakartaSans_600SemiBold",
+    fontSize: 13,
+    lineHeight: 18,
+  },
+  contextEmphasisOpenNow: {
+    ...fecaTheme.typography.tabularNums,
+    color: fecaTheme.colors.openStatus,
+    fontFamily: "PlusJakartaSans_600SemiBold",
+    fontSize: 13,
+    lineHeight: 18,
+  },
+  contextEmphasisSelf: {
+    ...fecaTheme.typography.tabularNums,
+    color: fecaTheme.colors.secondary,
+    fontFamily: "PlusJakartaSans_600SemiBold",
+    fontSize: 13,
+    lineHeight: 18,
+  },
+  contextEmphasisSocial: {
+    color: fecaTheme.colors.secondary,
+    fontFamily: "PlusJakartaSans_600SemiBold",
+    fontSize: 13,
+    lineHeight: 18,
+  },
+  contextEmphasisHint: {
+    ...fecaTheme.typography.meta,
+    color: fecaTheme.colors.onSurfaceVariant,
     fontSize: 12,
-    lineHeight: 16,
+    lineHeight: 17,
   },
-  chipTextOpen: {
-    color: fecaTheme.colors.onSurface,
+  contextSep: {
+    ...fecaTheme.typography.meta,
+    color: fecaTheme.colors.muted,
+    fontSize: 12,
   },
-  chipTextSocial: {
-    color: fecaTheme.colors.onSurface,
+  contextRest: {
+    ...fecaTheme.typography.meta,
+    color: fecaTheme.colors.onSurfaceVariant,
+    fontSize: 12,
+    lineHeight: 17,
   },
   loadingRow: {
     alignItems: "center",

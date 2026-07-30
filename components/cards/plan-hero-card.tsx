@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
@@ -135,21 +135,21 @@ const styles = StyleSheet.create({
   },
   avatarWrap: {
     borderColor: fecaTheme.surfaces.lowest,
-    borderRadius: 20,
+    borderRadius: fecaTheme.radii.pill,
     borderWidth: 2,
   },
   overflowBadge: {
     alignItems: "center",
-    backgroundColor: "#3b5bdb",
+    backgroundColor: fecaTheme.colors.primaryFixed,
     borderColor: fecaTheme.surfaces.lowest,
-    borderRadius: 18,
+    borderRadius: fecaTheme.radii.md,
     borderWidth: 2,
     height: 36,
     justifyContent: "center",
     width: 36,
   },
   overflowText: {
-    color: "#ffffff",
+    color: fecaTheme.colors.onPrimaryFixed,
     fontFamily: "PlusJakartaSans_600SemiBold",
     fontSize: 12,
   },

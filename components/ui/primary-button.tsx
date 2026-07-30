@@ -12,17 +12,21 @@ import { fecaTheme } from "@/theme/feca";
 type PrimaryButtonProps = Omit<PressableProps, "style"> & {
   label: string;
   style?: StyleProp<ViewStyle>;
+  /** When true, skip press scale (e.g. dense UI / reduced motion preference). */
+  disablePressScale?: boolean;
 };
 
 /** DESIGN.md §5: high-contrast on-surface fill, surface text, full pill */
 export function PrimaryButton({
   disabled,
+  disablePressScale,
   label,
   style,
   ...props
 }: PrimaryButtonProps) {
   return (
     <Pressable
+      accessibilityRole="button"
       {...props}
       disabled={disabled}
       style={({ pressed }) => [
@@ -30,7 +34,8 @@ export function PrimaryButton({
         !disabled && fecaTheme.elevation.ambient,
         disabled && styles.disabled,
         style,
-        pressed && !disabled && styles.pressed,
+        pressed && !disabled && !disablePressScale && styles.pressed,
+        pressed && !disabled && disablePressScale && styles.pressedStatic,
       ]}
     >
       <Text style={[styles.label, disabled && styles.labelDisabled]}>{label}</Text>
@@ -60,6 +65,9 @@ const styles = StyleSheet.create({
   },
   pressed: {
     opacity: 0.92,
-    transform: [{ scale: 0.985 }],
+    transform: [{ scale: fecaTheme.interaction.pressScale }],
+  },
+  pressedStatic: {
+    opacity: 0.92,
   },
 });

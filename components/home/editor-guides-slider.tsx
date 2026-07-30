@@ -118,6 +118,9 @@ export function EditorGuidesSlider({
         </Text>
       </View>
       <ScrollView
+        alwaysBounceVertical={false}
+        bounces={false}
+        overScrollMode="never"
         contentContainerStyle={styles.scrollContent}
         decelerationRate="fast"
         horizontal

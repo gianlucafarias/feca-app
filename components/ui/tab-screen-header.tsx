@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -95,7 +95,7 @@ const styles = StyleSheet.create({
   },
   unreadDot: {
     backgroundColor: fecaTheme.colors.primary,
-    borderRadius: 5,
+    borderRadius: fecaTheme.radii.pill,
     height: 9,
     position: "absolute",
     right: -2,

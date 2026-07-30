@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-import { Ionicons } from "@expo/vector-icons";
-import { Redirect, router, useLocalSearchParams } from "expo-router";
+import Ionicons from "@expo/vector-icons/Ionicons";
+import { Redirect, useLocalSearchParams } from "expo-router";
 import {
   ActivityIndicator,
   Pressable,
@@ -18,6 +18,7 @@ import { AvatarBadge } from "@/components/ui/avatar-badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageBackground } from "@/components/ui/page-background";
 import { ReviewDetailSheet } from "@/components/ui/review-detail-sheet";
+import { StackScreenHeader } from "@/components/ui/stack-screen-header";
 import { fetchUserDiaries } from "@/lib/api/diaries";
 import { followUser, unfollowUser } from "@/lib/api/follow";
 import { fetchUserVisits } from "@/lib/api/visits";
@@ -154,6 +155,7 @@ export default function UserProfileScreen() {
   if (isLoading) {
     return (
       <PageBackground>
+        <StackScreenHeader title="Perfil" />
         <View style={styles.loadingFull}>
           <ActivityIndicator color={fecaTheme.colors.primary} size="large" />
         </View>
@@ -164,10 +166,8 @@ export default function UserProfileScreen() {
   if (notFound || !user) {
     return (
       <PageBackground>
+        <StackScreenHeader title="Perfil" />
         <View style={styles.notFound}>
-          <Pressable onPress={() => router.back()} style={styles.navBtn}>
-            <Ionicons color={fecaTheme.colors.onSurface} name="chevron-back" size={20} />
-          </Pressable>
           <EmptyState
             description="Este perfil no existe o fue eliminado."
             icon="person-outline"
@@ -196,17 +196,12 @@ export default function UserProfileScreen() {
 
   return (
     <PageBackground>
-      <View style={styles.topBar}>
-        <Pressable onPress={() => router.back()} style={styles.navBtn}>
-          <Ionicons color={fecaTheme.colors.onSurface} name="chevron-back" size={20} />
-        </Pressable>
-        <Text numberOfLines={1} style={styles.topTitle}>
-          @{user.username}
-        </Text>
-        <View style={styles.navBtn} />
-      </View>
+      <StackScreenHeader title={`@${user.username}`} />
 
       <ScrollView
+        alwaysBounceVertical={false}
+        bounces={false}
+        overScrollMode="never"
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
       >
@@ -374,30 +369,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     flex: 1,
     justifyContent: "center",
-    paddingTop: fecaTheme.spacing.xxl,
-  },
-  topBar: {
-    alignItems: "center",
-    flexDirection: "row",
-    justifyContent: "space-between",
-    paddingHorizontal: fecaTheme.spacing.md,
-    paddingTop: fecaTheme.spacing.xxl,
-    paddingBottom: fecaTheme.spacing.sm,
-  },
-  navBtn: {
-    alignItems: "center",
-    backgroundColor: fecaTheme.surfaces.low,
-    borderRadius: fecaTheme.radii.pill,
-    height: 36,
-    justifyContent: "center",
-    width: 36,
-  },
-  topTitle: {
-    ...fecaTheme.typography.bodyStrong,
-    color: fecaTheme.colors.muted,
-    fontSize: 14,
-    flex: 1,
-    textAlign: "center",
   },
   content: {
     paddingBottom: 120,
@@ -408,8 +379,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
     paddingHorizontal: fecaTheme.spacing.lg,
-    paddingTop: fecaTheme.spacing.xxl,
-    gap: fecaTheme.spacing.xl,
   },
   hero: {
     alignItems: "center",
