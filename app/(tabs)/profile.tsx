@@ -1,6 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
+import { useFocusEffect } from "@react-navigation/native";
 import { router, type Href } from "expo-router";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -25,7 +26,7 @@ import { fetchMyDiaries } from "@/lib/api/diaries";
 import { fetchMyFriends } from "@/lib/api/friends";
 import { fetchMe } from "@/lib/api/me";
 import { fetchMySavedPlaces } from "@/lib/api/saved";
-import { fetchMyVisits } from "@/lib/api/visits";
+import { fetchMyVisits, fetchMyVisitsUpTo } from "@/lib/api/visits";
 import { mapApiDiaryToCafeDiary } from "@/lib/feca/map-api-social";
 import { buildRatingBuckets } from "@/lib/visits/rating-buckets";
 import { mapApiVisitToVisit } from "@/lib/visits/map-api-visit";
@@ -109,7 +110,7 @@ export default function ProfileScreen() {
         const limit = Math.min(totalVisits, HISTOGRAM_VISIT_CAP);
         if (limit > mapped.length) {
           try {
-            const more = await fetchMyVisits(token, { limit });
+            const more = await fetchMyVisitsUpTo(token, limit);
             mapped = more.visits.map(mapApiVisitToVisit);
           } catch {
             /* keep first page */
@@ -146,10 +147,11 @@ export default function ProfileScreen() {
     setIsLoading(false);
   }, [session?.accessToken]);
 
-  useEffect(() => {
-    setIsLoading(true);
-    void loadProfile();
-  }, [loadProfile]);
+  useFocusEffect(
+    useCallback(() => {
+      void loadProfile();
+    }, [loadProfile]),
+  );
 
   const displayName =
     meUser?.displayName ?? session?.user.displayName ?? "FECA";

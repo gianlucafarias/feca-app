@@ -24,7 +24,7 @@ import { PageBackground } from "@/components/ui/page-background";
 import { paddingBottomStackScreen } from "@/components/ui/screen-padding";
 import { StackScreenHeader } from "@/components/ui/stack-screen-header";
 import { useSavedLists } from "@/hooks/use-saved-lists";
-import { fetchMySavedPlaces } from "@/lib/api/saved";
+import { fetchAllMySavedPlaces } from "@/lib/api/saved";
 import { mapApiSavedRowToSavedPlace } from "@/lib/feca/map-api-social";
 import { formatVisitDate } from "@/lib/format";
 import { LOCAL_QUIERO_IR_ID } from "@/lib/storage/saved-lists";
@@ -74,8 +74,8 @@ export default function SavedScreen() {
 
     setListLoading(true);
     try {
-      const savedRes = await fetchMySavedPlaces(accessToken, { limit: 80 });
-      setApiSaved(savedRes.places.map(mapApiSavedRowToSavedPlace));
+      const savedPlaces = await fetchAllMySavedPlaces(accessToken);
+      setApiSaved(savedPlaces.map(mapApiSavedRowToSavedPlace));
       await refreshLists();
     } catch {
       setApiSaved([]);

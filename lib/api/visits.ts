@@ -79,6 +79,29 @@ export async function fetchMyVisits(
   };
 }
 
+export async function fetchMyVisitsUpTo(
+  accessToken: string,
+  cap: number,
+): Promise<{ visits: ApiVisit[]; total: number }> {
+  const pageSize = 50;
+  const visits: ApiVisit[] = [];
+  let offset = 0;
+  let total = Number.POSITIVE_INFINITY;
+
+  while (visits.length < cap && offset < total) {
+    const page = await fetchMyVisits(accessToken, {
+      limit: Math.min(pageSize, cap - visits.length),
+      offset,
+    });
+    visits.push(...page.visits);
+    total = page.total;
+    if (page.visits.length === 0) break;
+    offset += page.visits.length;
+  }
+
+  return { visits, total };
+}
+
 export async function fetchFeed(
   accessToken: string,
   options?: {

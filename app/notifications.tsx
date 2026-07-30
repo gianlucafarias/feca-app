@@ -51,17 +51,17 @@ function notificationFallbackText(notification: ApiNotification): string {
         ? `${actor.displayName} empezó a seguirte`
         : "Alguien empezó a seguirte";
     case "group_invite":
-      return actor ? `${actor.displayName} te invito a un plan` : "Te invitaron a un plan";
+      return actor ? `${actor.displayName} te invitó a un plan` : "Te invitaron a un plan";
     case "group_joined":
-      return actor ? `${actor.displayName} se unio al plan` : "Alguien se unio al plan";
+      return actor ? `${actor.displayName} se unió al plan` : "Alguien se unió al plan";
     case "group_event_proposed":
       return actor ? `${actor.displayName} propuso un encuentro` : "Nuevo encuentro en un plan";
     case "group_event_rsvp":
-      return actor ? `${actor.displayName} respondio al encuentro` : "Respuesta en un plan";
+      return actor ? `${actor.displayName} respondió al encuentro` : "Respuesta en un plan";
     case "visit_created":
-      return actor ? `${actor.displayName} registro una visita` : "Nueva visita en tu red";
+      return actor ? `${actor.displayName} registró una visita` : "Nueva visita en tu red";
     case "diary_published":
-      return actor ? `${actor.displayName} publico una guia` : "Nueva guia en tu red";
+      return actor ? `${actor.displayName} publicó una guía` : "Nueva guía en tu red";
     case "group_invite_reminder":
       return "Tienes una invitación pendiente";
     case "group_event_rsvp_reminder":
@@ -73,7 +73,7 @@ function notificationFallbackText(notification: ApiNotification): string {
     case "contextual_recommendation":
       return "Tenemos una recomendación para ti";
     default:
-      return "Nueva notificacion";
+      return "Nueva notificación";
   }
 }
 

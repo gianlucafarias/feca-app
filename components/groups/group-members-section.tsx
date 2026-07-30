@@ -77,6 +77,11 @@ export function GroupMembersSection({
                     ? "Vos"
                     : member.user.displayName}
                 </Text>
+                {member.status === "invited" || !member.accepted ? (
+                  <View style={styles.pendingBadge}>
+                    <Text style={styles.pendingBadgeLabel}>Pendiente</Text>
+                  </View>
+                ) : null}
               </View>
             ))}
           </ScrollView>
@@ -140,13 +145,24 @@ const styles = StyleSheet.create({
   memberItem: {
     alignItems: "center",
     gap: 4,
-    width: 64,
+    width: 76,
   },
   memberName: {
     ...fecaTheme.typography.meta,
     color: fecaTheme.colors.onSurface,
     fontSize: 12,
     textAlign: "center",
+  },
+  pendingBadge: {
+    backgroundColor: fecaTheme.surfaces.low,
+    borderRadius: fecaTheme.radii.pill,
+    paddingHorizontal: fecaTheme.spacing.xs,
+    paddingVertical: 2,
+  },
+  pendingBadgeLabel: {
+    ...fecaTheme.typography.meta,
+    color: fecaTheme.colors.muted,
+    fontSize: 10,
   },
   publicPeekMembersMeta: {
     ...fecaTheme.typography.body,
