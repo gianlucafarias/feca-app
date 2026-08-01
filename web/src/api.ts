@@ -1,0 +1,232 @@
+export const API_BASE_URL = import.meta.env.DEV
+  ? ""
+  : (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/$/, "") ||
+    "https://api.feca.cc";
+
+export const WEB_PLACES_ORIGIN = "web";
+
+export type FecaUser = {
+  id: string;
+  email: string;
+  displayName: string;
+  username: string;
+  avatarUrl?: string;
+  city?: string;
+  cityGooglePlaceId?: string;
+  lat?: number;
+  lng?: number;
+};
+
+export type WebSession = {
+  accessToken: string;
+  accessTokenExpiresAt: string;
+  user: FecaUser;
+};
+
+export type CitySuggestion = {
+  city: string;
+  cityGooglePlaceId: string;
+  displayName: string;
+  lat: number;
+  lng: number;
+};
+
+export type NearbyPlace = {
+  googlePlaceId: string;
+  name: string;
+  address: string;
+  lat: number;
+  lng: number;
+  googleMapsUri?: string;
+  rating?: number;
+  userRatingCount?: number;
+  types?: string[];
+  primaryType?: string;
+  photoUrl?: string;
+  openNow?: boolean;
+  openingChip?: string;
+  socialChips?: string[];
+  fecaRecommendedBadge?: string;
+};
+
+export type PlaceDetail = NearbyPlace & {
+  photos?: string[];
+  openingHours?: string[];
+  editorialSummary?: string;
+  reviews?: Array<{
+    authorName: string;
+    rating: number;
+    text: string;
+    relativeTime: string;
+  }>;
+  fecaReviews?: Array<{
+    id: string;
+    userDisplayName: string;
+    rating: number;
+    note: string;
+    visitedAt: string;
+    relativeTime?: string;
+  }>;
+};
+
+type ApiErrorPayload = {
+  message?: string | string[];
+};
+
+export async function readError(response: Response) {
+  try {
+    const payload = (await response.json()) as ApiErrorPayload;
+    if (Array.isArray(payload.message)) {
+      return payload.message.join(". ");
+    }
+    if (payload.message) {
+      return payload.message;
+    }
+  } catch {
+    // Keep the HTTP fallback below.
+  }
+  return `No pudimos completar la solicitud (${response.status}).`;
+}
+
+async function jsonRequest<T>(input: string, init: RequestInit = {}) {
+  const response = await fetch(input, init);
+  if (!response.ok) {
+    throw new Error(await readError(response));
+  }
+  return (await response.json()) as T;
+}
+
+export async function signInWithGoogleIdToken(idToken: string) {
+  const payload = await jsonRequest<{
+    isNewUser: boolean;
+    session: WebSession;
+  }>(`${API_BASE_URL}/v1/auth/google/web`, {
+    body: JSON.stringify({ idToken }),
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    method: "POST",
+  });
+  return payload;
+}
+
+export async function refreshWebSession(): Promise<WebSession | null> {
+  const response = await fetch(`${API_BASE_URL}/v1/auth/refresh/web`, {
+    credentials: "include",
+    method: "POST",
+  });
+  if (response.status === 401) {
+    return null;
+  }
+  if (!response.ok) {
+    throw new Error(await readError(response));
+  }
+  const payload = (await response.json()) as { session: WebSession };
+  return payload.session;
+}
+
+export async function logoutWebSession() {
+  const response = await fetch(`${API_BASE_URL}/v1/auth/logout/web`, {
+    credentials: "include",
+    method: "POST",
+  });
+  if (!response.ok && response.status !== 401) {
+    throw new Error(await readError(response));
+  }
+}
+
+export async function authorizedRequest(
+  accessToken: string,
+  path: string,
+  init: RequestInit = {},
+) {
+  const headers = new Headers(init.headers);
+  headers.set("Authorization", `Bearer ${accessToken}`);
+  headers.set("X-FECA-Places-Origin", WEB_PLACES_ORIGIN);
+  return fetch(`${API_BASE_URL}${path}`, {
+    ...init,
+    credentials: "include",
+    headers,
+  });
+}
+
+export async function searchCities(accessToken: string, query: string) {
+  const params = new URLSearchParams({ q: query, limit: "5" });
+  const response = await authorizedRequest(
+    accessToken,
+    `/v1/cities/autocomplete?${params.toString()}`,
+  );
+  if (!response.ok) {
+    throw new Error(await readError(response));
+  }
+  return (await response.json()) as CitySuggestion[];
+}
+
+export async function updateProfile(
+  accessToken: string,
+  input: {
+    city: string;
+    cityGooglePlaceId: string;
+    lat: number;
+    lng: number;
+  },
+) {
+  const response = await authorizedRequest(accessToken, "/v1/me", {
+    body: JSON.stringify(input),
+    headers: { "Content-Type": "application/json" },
+    method: "PATCH",
+  });
+  if (!response.ok) {
+    throw new Error(await readError(response));
+  }
+  const payload = (await response.json()) as { user?: FecaUser };
+  return payload.user ?? input;
+}
+
+export async function fetchNearby(
+  accessToken: string,
+  options: {
+    cityGooglePlaceId?: string;
+    intent?: string;
+    limit?: number;
+    query?: string;
+    variant?: string;
+  } = {},
+) {
+  const params = new URLSearchParams({
+    limit: String(options.limit ?? 12),
+  });
+  if (options.cityGooglePlaceId) {
+    params.set("cityGooglePlaceId", options.cityGooglePlaceId);
+  }
+  if (options.intent) {
+    params.set("intent", options.intent);
+  }
+  if (options.query) {
+    params.set("query", options.query);
+  }
+  if (options.variant) {
+    params.set("variant", options.variant);
+  }
+
+  const response = await authorizedRequest(
+    accessToken,
+    `/v1/places/nearby?${params.toString()}`,
+  );
+  if (!response.ok) {
+    throw new Error(await readError(response));
+  }
+  const payload = (await response.json()) as { places?: NearbyPlace[] };
+  return payload.places ?? [];
+}
+
+export async function fetchPlaceDetail(accessToken: string, googlePlaceId: string) {
+  const response = await authorizedRequest(
+    accessToken,
+    `/v1/places/${encodeURIComponent(googlePlaceId)}`,
+  );
+  if (!response.ok) {
+    throw new Error(await readError(response));
+  }
+  const payload = (await response.json()) as { place: PlaceDetail };
+  return payload.place;
+}

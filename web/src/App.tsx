@@ -1,0 +1,718 @@
+import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
+
+import {
+  fetchNearby,
+  fetchPlaceDetail,
+  searchCities,
+  type CitySuggestion,
+  type NearbyPlace,
+  type PlaceDetail,
+} from "./api";
+import { AuthProvider, useAuth } from "./auth";
+
+type GooglePromptNotification = {
+  isNotDisplayed?: () => boolean;
+  isSkippedMoment?: () => boolean;
+};
+
+type GoogleIdentity = {
+  accounts: {
+    id: {
+      initialize: (options: {
+        auto_select?: boolean;
+        callback: (response: { credential: string }) => void;
+        client_id: string;
+        context?: "signin" | "signup" | "use";
+      }) => void;
+      prompt: (callback?: (notification: GooglePromptNotification) => void) => void;
+    };
+  };
+};
+
+declare global {
+  interface Window {
+    google?: GoogleIdentity;
+  }
+}
+
+const GOOGLE_CLIENT_ID =
+  (import.meta.env.VITE_GOOGLE_WEB_CLIENT_ID as string | undefined)?.trim() ?? "";
+const TERMS_URL =
+  (import.meta.env.VITE_TERMS_URL as string | undefined)?.trim() || "#";
+const PRIVACY_URL =
+  (import.meta.env.VITE_PRIVACY_URL as string | undefined)?.trim() || "#";
+const IOS_APP_STORE_URL =
+  (import.meta.env.VITE_IOS_APP_STORE_URL as string | undefined)?.trim() ?? "";
+
+const FALLBACK_IMAGES = [
+  "/images/onboarding-1.jpg",
+  "/images/onboarding-2.jpg",
+  "/images/onboarding-3.jpg",
+];
+
+const INTENTS = [
+  ["open_now", "Abierto ahora"],
+  ["work_2h", "Trabajar un rato"],
+  ["brunch_long", "Brunch"],
+  ["solo", "Para mí"],
+  ["reading", "Leer"],
+] as const;
+
+function track(event: string, properties: Record<string, unknown> = {}) {
+  window.dispatchEvent(
+    new CustomEvent("feca:analytics", {
+      detail: { event, ...properties },
+    }),
+  );
+}
+
+function navigate(path: string) {
+  window.history.pushState({}, "", path);
+  window.dispatchEvent(new PopStateEvent("popstate"));
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function usePathname() {
+  const [pathname, setPathname] = useState(window.location.pathname);
+  useEffect(() => {
+    const update = () => setPathname(window.location.pathname);
+    window.addEventListener("popstate", update);
+    return () => window.removeEventListener("popstate", update);
+  }, []);
+  return pathname;
+}
+
+function isCityReady(user: { city?: string; cityGooglePlaceId?: string }) {
+  return Boolean(user.city?.trim() && user.cityGooglePlaceId?.trim());
+}
+
+function routeFor(pathname: string) {
+  if (pathname.startsWith("/place/")) {
+    return { kind: "place" as const, id: decodeURIComponent(pathname.slice("/place/".length)) };
+  }
+  if (pathname === "/registro") return { kind: "register" as const };
+  if (pathname === "/entrar") return { kind: "login" as const };
+  if (pathname === "/app" || pathname === "/app/") return { kind: "home" as const };
+  if (pathname === "/explore" || pathname === "/explore/") return { kind: "explore" as const };
+  if (pathname === "/registro/ciudad") return { kind: "city" as const };
+  return { kind: "landing" as const };
+}
+
+function openApp(path = "") {
+  track("app_cta_click", { path });
+  const normalizedPath = path.replace(/^\//, "");
+  const deepLink = normalizedPath ? `feca:///${normalizedPath}` : "feca:///";
+  let fallbackTimer: number | undefined;
+  const clearFallback = () => {
+    if (fallbackTimer !== undefined) {
+      window.clearTimeout(fallbackTimer);
+    }
+  };
+
+  const onVisibility = () => {
+    if (document.hidden) clearFallback();
+  };
+  document.addEventListener("visibilitychange", onVisibility, { once: true });
+  window.location.href = deepLink;
+  fallbackTimer = window.setTimeout(() => {
+    document.removeEventListener("visibilitychange", onVisibility);
+    if (IOS_APP_STORE_URL) {
+      track("app_store_click");
+      window.open(IOS_APP_STORE_URL, "_blank", "noopener,noreferrer");
+    }
+  }, 900);
+};
+
+function Brand({ inverse = false }: { inverse?: boolean }) {
+  return (
+    <button
+      aria-label="Ir al inicio de FECA"
+      className={`brand ${inverse ? "brand-inverse" : ""}`}
+      onClick={() => navigate("/")}
+      type="button"
+    >
+      feca
+    </button>
+  );
+}
+
+function Arrow() {
+  return <span aria-hidden="true" className="arrow">→</span>;
+}
+
+function PrimaryButton({
+  children,
+  onClick,
+  type = "button",
+  disabled = false,
+  className = "",
+}: {
+  children: ReactNode;
+  onClick?: () => void;
+  type?: "button" | "submit";
+  disabled?: boolean;
+  className?: string;
+}) {
+  return (
+    <button
+      className={`button button-primary ${className}`}
+      disabled={disabled}
+      onClick={onClick}
+      type={type}
+    >
+      {children}
+    </button>
+  );
+}
+
+function AppLink({
+  children,
+  onClick,
+  className = "",
+}: {
+  children: ReactNode;
+  onClick: () => void;
+  className?: string;
+}) {
+  return (
+    <button className={`app-link ${className}`} onClick={onClick} type="button">
+      {children}
+    </button>
+  );
+}
+
+function LandingHeader() {
+  return (
+    <header className="landing-header">
+      <Brand inverse />
+      <nav aria-label="Navegación principal" className="landing-nav">
+        <button className="nav-text-link nav-text-link-light" onClick={() => navigate("/entrar")} type="button">
+          Ya tengo cuenta
+        </button>
+      </nav>
+    </header>
+  );
+}
+
+function LandingPage() {
+  useEffect(() => {
+    track("landing_view");
+  }, []);
+
+  const goRegister = () => {
+    track("cta_register_click", { placement: "landing" });
+    navigate("/registro");
+  };
+
+  return (
+    <main className="landing-page">
+      <section className="landing-hero">
+        <div className="landing-hero-image" aria-hidden="true" />
+        <div className="landing-hero-scrim" aria-hidden="true" />
+        <LandingHeader />
+        <div className="landing-hero-copy">
+          <p className="eyebrow eyebrow-light">Tu diario de lugares</p>
+          <h1>Salí, descubrí,<br />volvé a tus lugares.</h1>
+          <p className="hero-description">
+            Guarda dónde estuviste, qué te gustó y qué recomendarías. Tus próximos lugares empiezan después de registrarte.
+          </p>
+          <PrimaryButton className="hero-cta" onClick={goRegister}>
+            Registrarme para ver lugares <Arrow />
+          </PrimaryButton>
+        </div>
+        <div className="hero-scroll-note">Cafés · bares · restaurantes</div>
+      </section>
+
+      <section className="landing-intro section-pad">
+        <div className="section-kicker">FECA, desde la app</div>
+        <div className="intro-grid">
+          <h2>Encontrá lugares que se sienten tuyos.</h2>
+          <div className="intro-copy">
+            <p>
+              FECA convierte cada salida en una memoria. Registra tus visitas, arma tus listas y mira qué está descubriendo tu gente.
+            </p>
+            <button className="text-arrow-link" onClick={goRegister} type="button">
+              Empezar tu diario <Arrow />
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <section className="landing-steps section-pad">
+        <div className="section-kicker">La experiencia</div>
+        <div className="steps-grid">
+          <FeatureStep index="01" title="Registra cada salida" copy="Cafés, bares y restaurantes: vuelve a tus notas cuando quieras." image={FALLBACK_IMAGES[0]} />
+          <FeatureStep index="02" title="Guarda lo que querés probar" copy="Tus listas viven contigo y también sirven para armar un plan." image={FALLBACK_IMAGES[1]} />
+          <FeatureStep index="03" title="Mira lo que visita tu gente" copy="Recomendaciones con contexto, no una lista infinita sin historia." image={FALLBACK_IMAGES[2]} />
+        </div>
+      </section>
+
+      <section className="landing-final-cta section-pad">
+        <div className="final-cta-image" aria-hidden="true" />
+        <div className="final-cta-overlay" aria-hidden="true" />
+        <div className="final-cta-content">
+          <p className="eyebrow eyebrow-light">Los lugares te esperan</p>
+          <h2>Primero registrate.<br />Después, descubrí.</h2>
+          <PrimaryButton className="hero-cta" onClick={goRegister}>
+            Ver lugares con FECA <Arrow />
+          </PrimaryButton>
+        </div>
+      </section>
+
+      <Footer />
+    </main>
+  );
+}
+
+function FeatureStep({ index, title, copy, image }: { index: string; title: string; copy: string; image: string }) {
+  return (
+    <article className="feature-step">
+      <div className="feature-image-wrap">
+        <img alt="" className="feature-image" src={image} />
+        <span className="feature-index">{index}</span>
+      </div>
+      <h3>{title}</h3>
+      <p>{copy}</p>
+    </article>
+  );
+}
+
+function GoogleButton({
+  onToken,
+  disabled,
+  onError,
+}: {
+  onToken: (idToken: string) => Promise<void>;
+  disabled: boolean;
+  onError: (message: string) => void;
+}) {
+  const [ready, setReady] = useState(Boolean(window.google));
+
+  useEffect(() => {
+    if (window.google) {
+      setReady(true);
+      return;
+    }
+    const existing = document.querySelector<HTMLScriptElement>("script[data-google-identity]");
+    if (existing) {
+      existing.addEventListener("load", () => setReady(true), { once: true });
+      return;
+    }
+    const script = document.createElement("script");
+    script.async = true;
+    script.defer = true;
+    script.dataset.googleIdentity = "true";
+    script.src = "https://accounts.google.com/gsi/client";
+    script.addEventListener("load", () => setReady(true), { once: true });
+    script.addEventListener("error", () => onError("No pudimos cargar el acceso con Google."), { once: true });
+    document.head.appendChild(script);
+  }, [onError]);
+
+  const handleClick = () => {
+    if (!GOOGLE_CLIENT_ID) {
+      onError("El acceso con Google todavía no está configurado para este entorno.");
+      return;
+    }
+    if (!ready || !window.google) {
+      onError("Estamos preparando el acceso con Google. Inténtalo de nuevo en un momento.");
+      return;
+    }
+
+    let settled = false;
+    const timeout = window.setTimeout(() => {
+      if (!settled) {
+        settled = true;
+        onError("Google no abrió la ventana de acceso. Inténtalo otra vez.");
+      }
+    }, 20_000);
+
+    window.google.accounts.id.initialize({
+      auto_select: false,
+      callback: (response) => {
+        if (settled) return;
+        settled = true;
+        window.clearTimeout(timeout);
+        void onToken(response.credential);
+      },
+      client_id: GOOGLE_CLIENT_ID,
+      context: "signin",
+    });
+    track("google_auth_start");
+    window.google.accounts.id.prompt((notification) => {
+      if (settled) return;
+      if (notification.isNotDisplayed?.() || notification.isSkippedMoment?.()) {
+        settled = true;
+        window.clearTimeout(timeout);
+        onError("Google no pudo mostrar el acceso. Revisa el bloqueador de ventanas e inténtalo otra vez.");
+      }
+    });
+  };
+
+  return (
+    <button className="google-button" disabled={disabled} onClick={handleClick} type="button">
+      <span className="google-mark" aria-hidden="true">G</span>
+      <span>{disabled ? "Conectando…" : "Continuar con Google"}</span>
+    </button>
+  );
+}
+
+function AuthPage({ mode }: { mode: "register" | "login" }) {
+  const { clearError, error, isSigningIn, session, signInWithGoogle } = useAuth();
+  const [localError, setLocalError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!session) return;
+    navigate(isCityReady(session.user) ? "/app" : "/registro/ciudad");
+  }, [session]);
+
+  const handleToken = async (idToken: string) => {
+    setLocalError(null);
+    clearError();
+    try {
+      const next = await signInWithGoogle(idToken);
+      track("places_unlock_attempt", { isNewUser: !isCityReady(next.user) });
+      navigate(isCityReady(next.user) ? "/app" : "/registro/ciudad");
+    } catch {
+      // The provider exposes the message below the CTA.
+    }
+  };
+
+  return (
+    <main className="auth-page">
+      <section className="auth-image-panel">
+        <div className="auth-image" aria-hidden="true" />
+        <div className="auth-image-overlay" aria-hidden="true" />
+        <div className="auth-panel-top"><Brand inverse /></div>
+        <div className="auth-image-caption">
+          <p className="eyebrow eyebrow-light">FECA</p>
+          <p>Un registro de los lugares que hacen tus días.</p>
+        </div>
+      </section>
+      <section className="auth-form-panel">
+        <div className="auth-mobile-top"><Brand /></div>
+        <div className="auth-form-content">
+          <button className="back-link" onClick={() => navigate("/")} type="button">← Volver</button>
+          <p className="eyebrow">{mode === "register" ? "Empezá por acá" : "Qué bueno verte"}</p>
+          <h1>{mode === "register" ? "Registrate para ver lugares." : "Tu diario de lugares empieza aquí."}</h1>
+          <p className="auth-description">
+            Guarda dónde estuviste, qué te gustó y qué recomendarías. Los lugares aparecen después de entrar.
+          </p>
+          <GoogleButton
+            disabled={isSigningIn}
+            onError={setLocalError}
+            onToken={handleToken}
+          />
+          {(localError || error) && <p aria-live="polite" className="error-message">{localError || error}</p>}
+          <p className="legal-copy">
+            Al continuar, aceptas nuestros <a href={TERMS_URL}>Términos y condiciones</a> y la <a href={PRIVACY_URL}>Política de privacidad</a>.
+          </p>
+          <div className="auth-divider"><span>o</span></div>
+          <p className="auth-app-note">¿Ya usás FECA en tu iPhone?</p>
+          <AppLink onClick={() => openApp()}>Abrir la app <Arrow /></AppLink>
+        </div>
+      </section>
+    </main>
+  );
+}
+
+function CityGate() {
+  const { saveCity, session } = useAuth();
+  const [query, setQuery] = useState("");
+  const [suggestions, setSuggestions] = useState<CitySuggestion[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!session || query.trim().length < 2) {
+      setSuggestions([]);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setLoading(true);
+      void searchCities(session.accessToken, query.trim())
+        .then(setSuggestions)
+        .catch(() => setError("No pudimos buscar esa ciudad. Inténtalo de nuevo."))
+        .finally(() => setLoading(false));
+    }, 280);
+    return () => window.clearTimeout(timer);
+  }, [query, session]);
+
+  if (!session) return null;
+
+  const chooseCity = async (city: CitySuggestion) => {
+    setSaving(true);
+    setError(null);
+    try {
+      await saveCity(city);
+      track("city_complete", { city: city.city });
+      track("places_unlocked");
+      navigate("/app");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "No pudimos guardar tu ciudad.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <main className="gate-page">
+      <div className="gate-art" aria-hidden="true" />
+      <section className="gate-card">
+        <Brand />
+        <p className="eyebrow">Un último paso</p>
+        <h1>¿Dónde salís?</h1>
+        <p className="gate-description">Elegí tu ciudad para mostrarte lugares que tengan sentido para vos.</p>
+        <label className="field-label" htmlFor="city-search">Tu ciudad</label>
+        <input
+          autoComplete="address-level2"
+          className="text-input"
+          id="city-search"
+          onChange={(event) => {
+            setQuery(event.target.value);
+            setError(null);
+          }}
+          placeholder="Buscar ciudad"
+          value={query}
+        />
+        <div aria-live="polite" className="suggestions">
+          {loading && <p className="suggestion-status">Buscando…</p>}
+          {!loading && query.trim().length >= 2 && suggestions.length === 0 && !error && (
+            <p className="suggestion-status">No encontramos esa ciudad todavía.</p>
+          )}
+          {suggestions.map((city) => (
+            <button className="suggestion-row" disabled={saving} key={city.cityGooglePlaceId} onClick={() => void chooseCity(city)} type="button">
+              <span className="suggestion-pin" aria-hidden="true">⌖</span>
+              <span><strong>{city.city}</strong><small>{city.displayName}</small></span>
+              <span className="suggestion-arrow" aria-hidden="true">→</span>
+            </button>
+          ))}
+        </div>
+        {error && <p aria-live="polite" className="error-message">{error}</p>}
+        <p className="gate-footnote">Podés cambiarla después desde tu perfil.</p>
+      </section>
+    </main>
+  );
+}
+
+function AppShell({ children, active }: { children: ReactNode; active: "home" | "explore" }) {
+  const { signOut, session } = useAuth();
+  return (
+    <div className="app-shell">
+      <header className="app-header">
+        <Brand />
+        <nav aria-label="Secciones de FECA" className="app-nav">
+          <button className={`app-nav-link ${active === "home" ? "active" : ""}`} onClick={() => navigate("/app")} type="button">Inicio</button>
+          <button className={`app-nav-link ${active === "explore" ? "active" : ""}`} onClick={() => navigate("/explore")} type="button">Explorar</button>
+        </nav>
+        <div className="app-header-actions">
+          <AppLink onClick={() => openApp()}>Abrir en la app <Arrow /></AppLink>
+          <button aria-label="Cerrar sesión" className="avatar-button" onClick={() => void signOut().then(() => navigate("/"))} type="button">
+            {(session?.user.displayName || "F").slice(0, 1).toUpperCase()}
+          </button>
+        </div>
+      </header>
+      <div className="app-content">{children}</div>
+    </div>
+  );
+}
+
+function LoadingScreen() {
+  return <main className="loading-screen"><Brand /><span className="loading-mark">feca</span></main>;
+}
+
+function EmptyState({ message }: { message: string }) {
+  return <div className="empty-state"><span className="empty-seal">f</span><p>{message}</p><AppLink onClick={() => openApp()}>Seguir en la app <Arrow /></AppLink></div>;
+}
+
+function PlaceCard({ place, index = 0 }: { place: NearbyPlace; index?: number }) {
+  const photo = place.photoUrl || FALLBACK_IMAGES[index % FALLBACK_IMAGES.length];
+  const typeLabel = place.primaryType === "restaurant" ? "Restaurante" : "Café";
+  return (
+    <article className="place-card" onClick={() => {
+      track("place_detail_view", { placeId: place.googlePlaceId });
+      navigate(`/place/${encodeURIComponent(place.googlePlaceId)}`);
+    }}>
+      <div className="place-photo-wrap">
+        <img alt="" className="place-photo" loading="lazy" onError={(event) => { event.currentTarget.src = FALLBACK_IMAGES[index % FALLBACK_IMAGES.length]; }} src={photo} />
+        {place.fecaRecommendedBadge && <span className="photo-badge">{place.fecaRecommendedBadge}</span>}
+        {place.openingChip && <span className="photo-chip">{place.openingChip}</span>}
+      </div>
+      <div className="place-card-copy">
+        <p className="place-type">{typeLabel}</p>
+        <h3>{place.name}</h3>
+        <p className="place-address">{place.address}</p>
+        <div className="place-meta">
+          {place.rating ? <span>★ {place.rating.toFixed(1)}</span> : <span>Descubrilo en FECA</span>}
+          <span className="place-open-arrow">↗</span>
+        </div>
+      </div>
+    </article>
+  );
+}
+
+function AppBanner() {
+  return (
+    <aside className="app-banner">
+      <div className="app-banner-seal">f</div>
+      <div>
+        <p className="eyebrow">La experiencia completa</p>
+        <h3>Registrá tu visita desde el iPhone.</h3>
+        <p>La web te ayuda a descubrir. La app guarda la historia.</p>
+      </div>
+      {IOS_APP_STORE_URL ? <a className="button button-dark" href={IOS_APP_STORE_URL} onClick={() => track("app_store_click")} rel="noreferrer" target="_blank">Descargar la app <Arrow /></a> : <AppLink onClick={() => openApp()}>Abrir en la app <Arrow /></AppLink>}
+    </aside>
+  );
+}
+
+function HomePage() {
+  const { session, request } = useAuth();
+  const [places, setPlaces] = useState<NearbyPlace[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!session?.user.cityGooglePlaceId) return;
+    let active = true;
+    setLoading(true);
+    void fetchNearby(session.accessToken, {
+      cityGooglePlaceId: session.user.cityGooglePlaceId,
+      limit: 8,
+      variant: "home_nearby",
+    })
+      .then((next) => { if (active) setPlaces(next); })
+      .catch(async () => {
+        if (!active) return;
+        try {
+          const response = await request(`/v1/places/nearby?cityGooglePlaceId=${encodeURIComponent(session.user.cityGooglePlaceId ?? "")}&limit=8&variant=home_nearby`);
+          if (!response.ok) throw new Error();
+          const payload = (await response.json()) as { places?: NearbyPlace[] };
+          setPlaces(payload.places ?? []);
+        } catch {
+          setError("No pudimos cargar tus lugares ahora. Probá de nuevo en un momento.");
+        }
+      })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [request, session]);
+
+  return (
+    <AppShell active="home">
+      <section className="app-hero-row">
+        <div>
+          <p className="eyebrow">Tu selección de hoy</p>
+          <h1>Lugares por visitar<br />en <em>{session?.user.city || "tu ciudad"}</em></h1>
+          <p className="app-lede">Una selección para salir, guardar y volver.</p>
+        </div>
+        <div className="app-hero-note"><span>01</span><p>Descubrí con contexto<br />y elegí con intención.</p></div>
+      </section>
+      <div className="content-rule" />
+      <section className="places-section">
+        <div className="section-heading-row"><div><p className="eyebrow">Cerca tuyo</p><h2>Para la próxima salida</h2></div><button className="text-arrow-link" onClick={() => navigate("/explore")} type="button">Explorar todos <Arrow /></button></div>
+        {loading && <div className="place-grid-skeleton">{[0, 1, 2].map((item) => <div className="skeleton-card" key={item} />)}</div>}
+        {!loading && error && <EmptyState message={error} />}
+        {!loading && !error && places.length === 0 && <EmptyState message="Todavía no encontramos lugares para mostrarte en esta ciudad." />}
+        {!loading && !error && places.length > 0 && <div className="place-grid">{places.map((place, index) => <PlaceCard index={index} key={place.googlePlaceId} place={place} />)}</div>}
+      </section>
+      <AppBanner />
+    </AppShell>
+  );
+}
+
+function ExplorePage() {
+  const { session } = useAuth();
+  const [intent, setIntent] = useState<string>(INTENTS[0][0]);
+  const [query, setQuery] = useState("");
+  const [submittedQuery, setSubmittedQuery] = useState("");
+  const [places, setPlaces] = useState<NearbyPlace[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!session?.user.cityGooglePlaceId) return;
+    let active = true;
+    setLoading(true);
+    setError(null);
+    void fetchNearby(session.accessToken, {
+      cityGooglePlaceId: session.user.cityGooglePlaceId,
+      intent,
+      limit: 12,
+      query: submittedQuery,
+    })
+      .then((next) => { if (active) setPlaces(next); })
+      .catch(() => { if (active) setError("No pudimos cargar Explore ahora."); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [intent, session, submittedQuery]);
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    setSubmittedQuery(query.trim());
+    track("explore_search", { hasQuery: Boolean(query.trim()), intent });
+  };
+
+  return (
+    <AppShell active="explore">
+      <section className="explore-heading"><p className="eyebrow">Tu próxima salida</p><h1>Explorar <em>{session?.user.city}</em></h1><p className="app-lede">Filtrá por el momento que tenés en mente.</p></section>
+      <form className="search-bar" onSubmit={submit}><span aria-hidden="true" className="search-icon">⌕</span><input aria-label="Buscar lugares" onChange={(event) => setQuery(event.target.value)} placeholder="Buscar por nombre o zona" value={query} /><button type="submit">Buscar</button></form>
+      <div className="intent-row" role="list" aria-label="Contextos de búsqueda">{INTENTS.map(([value, label]) => <button className={`intent-chip ${intent === value ? "selected" : ""}`} key={value} onClick={() => setIntent(value)} type="button">{label}</button>)}</div>
+      <section className="explore-results"><div className="section-heading-row"><div><p className="eyebrow">Resultados FECA</p><h2>{submittedQuery ? `Para “${submittedQuery}”` : "Elegidos para vos"}</h2></div><span className="result-count">{places.length ? `${places.length} lugares` : ""}</span></div>{loading && <div className="place-grid-skeleton">{[0, 1, 2].map((item) => <div className="skeleton-card" key={item} />)}</div>}{!loading && error && <EmptyState message={error} />}{!loading && !error && places.length === 0 && <EmptyState message="No encontramos lugares para este contexto todavía." />}{!loading && !error && places.length > 0 && <div className="place-grid">{places.map((place, index) => <PlaceCard index={index} key={place.googlePlaceId} place={place} />)}</div>}</section>
+      <AppBanner />
+    </AppShell>
+  );
+}
+
+function PlaceDetailPage({ id }: { id: string }) {
+  const { session } = useAuth();
+  const [place, setPlace] = useState<PlaceDetail | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!session) return;
+    let active = true;
+    void fetchPlaceDetail(session.accessToken, id)
+      .then((next) => { if (active) { setPlace(next); track("place_detail_view", { placeId: id }); } })
+      .catch(() => { if (active) setError("No pudimos abrir este lugar."); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [id, session]);
+
+  if (loading) return <AppShell active="explore"><div className="detail-loading" /></AppShell>;
+  if (error || !place) return <AppShell active="explore"><EmptyState message={error || "Lugar no encontrado."} /></AppShell>;
+
+  const hero = place.photos?.[0] || place.photoUrl || FALLBACK_IMAGES[0];
+  return (
+    <AppShell active="explore">
+      <button className="back-link detail-back" onClick={() => navigate("/explore")} type="button">← Volver a explorar</button>
+      <article className="place-detail">
+        <div className="detail-hero"><img alt="" src={hero} onError={(event) => { event.currentTarget.src = FALLBACK_IMAGES[0]; }} /><div className="detail-hero-overlay" /><div className="detail-hero-copy"><p className="eyebrow eyebrow-light">{place.primaryType === "restaurant" ? "Restaurante" : "Café"}</p><h1>{place.name}</h1><p>{place.address}</p></div></div>
+        <div className="detail-body"><div className="detail-facts">{place.openingChip && <span className="fact-pill">{place.openingChip}</span>}{place.rating && <span className="fact-pill">★ {place.rating.toFixed(1)}{place.userRatingCount ? ` · ${place.userRatingCount}` : ""}</span>}</div>{place.editorialSummary && <p className="detail-summary">{place.editorialSummary}</p>}<div className="detail-actions"><button className="button button-dark" onClick={() => openApp(`/place/${encodeURIComponent(id)}`)} type="button">Registrar visita en la app <Arrow /></button>{place.googleMapsUri && <a className="button button-light" href={place.googleMapsUri} rel="noreferrer" target="_blank">Abrir en Maps ↗</a>}</div><div className="detail-note"><span className="detail-note-seal">f</span><p>La web te deja descubrir. Para registrar la visita, guardar una nota o compartirla, continuá en FECA para iPhone.</p></div></div>
+      </article>
+    </AppShell>
+  );
+}
+
+function Footer() {
+  return <footer className="site-footer"><Brand /><p>Tu diario de lugares.</p><div><a href={TERMS_URL}>Términos</a><a href={PRIVACY_URL}>Privacidad</a></div></footer>;
+}
+
+function AppRouter() {
+  const pathname = usePathname();
+  const route = useMemo(() => routeFor(pathname), [pathname]);
+  const { isHydrating, session } = useAuth();
+
+  if (isHydrating) return <LoadingScreen />;
+  if (route.kind === "landing") return <LandingPage />;
+  if (route.kind === "register" || route.kind === "login") return <AuthPage mode={route.kind} />;
+  if (!session) return <AuthPage mode="register" />;
+  if (route.kind === "city") return <CityGate />;
+  if (!isCityReady(session.user)) return <CityGate />;
+  if (route.kind === "home") return <HomePage />;
+  if (route.kind === "explore") return <ExplorePage />;
+  return <PlaceDetailPage id={route.id} />;
+}
+
+export default function App() {
+  return <AuthProvider><AppRouter /></AuthProvider>;
+}

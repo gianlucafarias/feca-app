@@ -1,0 +1,9 @@
+User-agent: *
+Allow: /
+Disallow: /app
+Disallow: /explore
+Disallow: /place/
+Disallow: /registro
+Disallow: /entrar
+
+Sitemap: https://feca.cc/sitemap.xml
