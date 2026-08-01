@@ -73,7 +73,7 @@ jobs:
           source: feca-web.tgz
           target: ${{ secrets.HETZNER_DEPLOY_PATH }}
       - name: Activate web bundle
-        uses: appleboy/ssh-action@v1.2.2
+        uses: appleboy/ssh-action@v1.2.5
         with:
           host: ${{ secrets.HETZNER_HOST }}
           username: ${{ secrets.HETZNER_SSH_USER }}
