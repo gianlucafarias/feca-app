@@ -69,6 +69,71 @@ export type PlaceDetail = NearbyPlace & {
   }>;
 };
 
+export type WebUserSummary = {
+  id: string;
+  displayName: string;
+  username?: string;
+  avatarUrl?: string | null;
+};
+
+export type WebPlaceSummary = {
+  id?: string;
+  googlePlaceId?: string | null;
+  name: string;
+  address?: string;
+  photoUrl?: string | null;
+};
+
+export type WebVisit = {
+  id: string;
+  user?: WebUserSummary;
+  place: WebPlaceSummary;
+  rating: number;
+  note?: string;
+  visitedAt: string;
+  createdAt?: string;
+};
+
+export type WebGroupEvent = {
+  id: string;
+  place: WebPlaceSummary;
+  date: string;
+  status: "proposed" | "confirmed" | "completed" | string;
+  myRsvp?: "going" | "maybe" | "declined" | "none" | null;
+};
+
+export type WebGroup = {
+  id: string;
+  name: string;
+  createdBy?: WebUserSummary;
+  members?: Array<{ user?: WebUserSummary; accepted?: boolean; status?: string | null }>;
+  events?: WebGroupEvent[];
+};
+
+export type WebFriendPlan = {
+  id: string;
+  name: string;
+  createdBy?: WebUserSummary;
+  friendParticipant?: WebUserSummary;
+  nextEvent?: {
+    date: string;
+    placeName: string;
+    areaLabel?: string | null;
+    status: string;
+  } | null;
+  memberCount?: number;
+};
+
+export type WebDiary = {
+  id: string;
+  name: string;
+  description?: string | null;
+  intro?: string | null;
+  coverImageUrl?: string | null;
+  places?: WebPlaceSummary[];
+  publishedAt?: string | null;
+};
+
 type ApiErrorPayload = {
   message?: string | string[];
 };
@@ -147,6 +212,61 @@ export async function authorizedRequest(
     credentials: "include",
     headers,
   });
+}
+
+async function authorizedJsonRequest<T>(
+  accessToken: string,
+  path: string,
+  init: RequestInit = {},
+) {
+  const response = await authorizedRequest(accessToken, path, init);
+  if (!response.ok) {
+    throw new Error(await readError(response));
+  }
+  return (await response.json()) as T;
+}
+
+export async function fetchWebVisits(accessToken: string, limit = 12) {
+  const payload = await authorizedJsonRequest<{ visits?: WebVisit[]; total?: number }>(
+    accessToken,
+    `/v1/me/visits?limit=${encodeURIComponent(String(limit))}`,
+  );
+  return { visits: payload.visits ?? [], total: payload.total ?? payload.visits?.length ?? 0 };
+}
+
+export async function fetchWebSavedPlaces(accessToken: string, limit = 30) {
+  const payload = await authorizedJsonRequest<{
+    places?: Array<{ savedAt: string; place: WebPlaceSummary; reason?: string }>;
+    total?: number;
+  }>(
+    accessToken,
+    `/v1/me/saved?limit=${encodeURIComponent(String(limit))}`,
+  );
+  return { places: payload.places ?? [], total: payload.total ?? payload.places?.length ?? 0 };
+}
+
+export async function fetchWebGroups(accessToken: string) {
+  const payload = await authorizedJsonRequest<{ groups?: WebGroup[] }>(
+    accessToken,
+    "/v1/me/groups",
+  );
+  return payload.groups ?? [];
+}
+
+export async function fetchWebFriendPlans(accessToken: string, limit = 20) {
+  const payload = await authorizedJsonRequest<{ plans?: WebFriendPlan[] }>(
+    accessToken,
+    `/v1/me/friends/public-group-plans?limit=${encodeURIComponent(String(limit))}`,
+  );
+  return payload.plans ?? [];
+}
+
+export async function fetchWebDiaries(accessToken: string) {
+  const payload = await authorizedJsonRequest<{ diaries?: WebDiary[] }>(
+    accessToken,
+    "/v1/me/diaries",
+  );
+  return payload.diaries ?? [];
 }
 
 export async function searchCities(accessToken: string, query: string) {
