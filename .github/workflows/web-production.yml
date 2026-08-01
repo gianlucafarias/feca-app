@@ -65,7 +65,7 @@ jobs:
       - name: Package web bundle
         run: tar -czf feca-web.tgz -C web/dist .
       - name: Copy web bundle to server
-        uses: appleboy/scp-action@v0.1.7
+        uses: appleboy/scp-action@v1.0.0
         with:
           host: ${{ secrets.HETZNER_HOST }}
           username: ${{ secrets.HETZNER_SSH_USER }}
