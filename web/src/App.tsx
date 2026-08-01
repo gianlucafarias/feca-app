@@ -8,9 +8,12 @@ import {
 } from "react";
 
 import {
+  addPlaceToWebDiary,
   addWebGroupEvent,
+  createWebDiary,
   createWebGroup,
   fetchNearby,
+  fetchWebDiary,
   fetchWebGroup,
   fetchWebGroupInvite,
   fetchPlaceDetail,
@@ -18,11 +21,15 @@ import {
   fetchWebFriendPlans,
   fetchWebGroups,
   fetchWebSavedPlaces,
+  fetchWebPlaceSaved,
   fetchWebVisits,
   joinWebGroupByCode,
   leaveWebGroup,
   searchCities,
   setWebGroupEventRsvp,
+  saveWebPlace,
+  unsaveWebPlace,
+  updateWebDiary,
   updateWebGroup,
   type CitySuggestion,
   type NearbyPlace,
@@ -153,6 +160,10 @@ function routeFor(pathname: string) {
     return { kind: "plan" as const, id: decodeURIComponent(pathname.slice("/planes/".length)) };
   }
   if (pathname === "/planes" || pathname === "/planes/") return { kind: "plans" as const };
+  if (pathname === "/colecciones/nueva" || pathname === "/colecciones/nueva/") return { kind: "create-collection" as const };
+  if (pathname.startsWith("/colecciones/") && pathname !== "/colecciones/") {
+    return { kind: "collection" as const, id: decodeURIComponent(pathname.slice("/colecciones/".length)) };
+  }
   if (pathname === "/guardados" || pathname === "/guardados/") return { kind: "saved" as const };
   if (pathname === "/registro/ciudad") return { kind: "city" as const };
   return { kind: "landing" as const };
@@ -272,63 +283,98 @@ function LandingPage() {
   };
 
   return (
-    <main className="landing-page">
-      <section className="landing-hero">
+    <main className="landing-page landing-v2">
+      <section className="landing-hero landing-hero-v2">
         <div className="landing-hero-image" aria-hidden="true" />
         <div className="landing-hero-scrim" aria-hidden="true" />
         <LandingHeader />
-        <div className="landing-hero-copy">
-          <p className="eyebrow eyebrow-light">Tu diario de lugares</p>
-          <h1>Salí, descubrí,<br />volvé a tus lugares.</h1>
+        <div className="landing-hero-copy landing-hero-copy-v2">
+          <p className="hero-kicker"><span aria-hidden="true" />Lugares, planes y memoria</p>
+          <h1>Elegí dónde ir.<br /><em>Guardá lo que viviste.</em></h1>
           <p className="hero-description">
-            Guarda dónde estuviste, qué te gustó y qué recomendarías. Tus próximos lugares empiezan después de registrarte.
+            FECA te ayuda a encontrar tu próximo lugar, organizar una salida con tu gente y volver a cada visita con contexto.
           </p>
-          <PrimaryButton className="hero-cta" onClick={goRegister}>
-            Registrarme para ver lugares <Arrow />
-          </PrimaryButton>
-        </div>
-        <div className="hero-scroll-note">Cafés · bares · restaurantes</div>
-      </section>
-
-      <section className="landing-intro section-pad">
-        <div className="section-kicker">Un diario para salir</div>
-        <div className="intro-grid">
-          <h2>Cada salida queda en tu diario.</h2>
-          <div className="intro-copy">
-            <p>
-              Guarda dónde estuviste, vuelve a tus notas y descubre tu próxima parada con contexto. La web te abre la puerta; la app guarda la historia.
-            </p>
-            <button className="text-arrow-link" onClick={goRegister} type="button">
+          <div className="hero-actions">
+            <PrimaryButton className="hero-cta" onClick={goRegister}>
               Registrarme para ver lugares <Arrow />
+            </PrimaryButton>
+            <button className="hero-secondary-link" onClick={() => navigate("/entrar")} type="button">
+              Ya tengo cuenta <Arrow />
             </button>
           </div>
+          <div className="hero-proof"><span>Descubrí</span><span>Organizá</span><span>Recordá</span></div>
+        </div>
+        <div className="hero-scroll-note">Cafés · bares · restaurantes · con tu gente</div>
+      </section>
+
+      <section className="landing-product section-pad">
+        <div className="landing-section-heading">
+          <div>
+            <p className="section-kicker">Todo lo que pasa en FECA</p>
+            <h2>Una salida es mucho más que elegir un lugar.</h2>
+          </div>
+          <p>La web te deja empezar. La app conserva cada parte de la experiencia.</p>
+        </div>
+        <div className="landing-feature-grid">
+          <button className="landing-feature landing-feature-discover" onClick={goRegister} type="button">
+            <span className="landing-feature-number">01</span>
+            <span className="landing-feature-symbol">⌕</span>
+            <strong>Descubrí lugares</strong>
+            <span className="landing-feature-copy">Explorá por ciudad, momento y ganas de salir.</span>
+            <span className="landing-feature-link">Ver lugares <Arrow /></span>
+          </button>
+          <button className="landing-feature landing-feature-plan" onClick={goRegister} type="button">
+            <span className="landing-feature-number">02</span>
+            <span className="landing-feature-symbol">＋</span>
+            <strong>Organizá salidas</strong>
+            <span className="landing-feature-copy">Proponé fecha y lugar, invitá a tu gente y decidí juntos.</span>
+            <span className="landing-feature-link">Armar un plan <Arrow /></span>
+          </button>
+          <button className="landing-feature landing-feature-collection" onClick={goRegister} type="button">
+            <span className="landing-feature-number">03</span>
+            <span className="landing-feature-symbol">◌</span>
+            <strong>Creá colecciones</strong>
+            <span className="landing-feature-copy">Guardá ideas para después y armá recorridos con intención.</span>
+            <span className="landing-feature-link">Guardar lugares <Arrow /></span>
+          </button>
+          <button className="landing-feature landing-feature-review" onClick={goRegister} type="button">
+            <span className="landing-feature-number">04</span>
+            <span className="landing-feature-symbol">✦</span>
+            <strong>Dejá tu reseña</strong>
+            <span className="landing-feature-copy">Contá cómo fue para volver a elegir y ayudar a otros.</span>
+            <span className="landing-feature-link">Conocer FECA <Arrow /></span>
+          </button>
         </div>
       </section>
 
-      <section className="landing-steps section-pad">
-        <div className="section-kicker">Así se siente FECA</div>
-        <div className="steps-grid">
-          <FeatureStep index="01" title="Registra cada salida a un lugar" copy="Cafés, bares y restaurantes: anota la visita con nota y estrellas cuando vuelves." image={FALLBACK_IMAGES[0]} />
-          <FeatureStep index="02" title="Guarda lo que quieres ir a probar" copy="Arma listas y recorridos para ti o para compartir." image={FALLBACK_IMAGES[1]} />
-          <FeatureStep index="03" title="Mira lo que visitan tus amigos" copy="Un feed con visitas y recomendaciones de la gente que sigues." image={FALLBACK_IMAGES[2]} />
+      <section className="landing-journey section-pad">
+        <div className="journey-copy">
+          <p className="section-kicker">La experiencia completa</p>
+          <h2>De una idea suelta a una salida que querés repetir.</h2>
+          <div className="journey-steps">
+            <div><span>01</span><p><strong>Registrate y elegí tu ciudad.</strong> Recién después desbloqueás los lugares que tienen sentido para vos.</p></div>
+            <div><span>02</span><p><strong>Encontrá y guardá.</strong> Armá colecciones, compartí ideas y convertí “algún día” en un plan.</p></div>
+            <div><span>03</span><p><strong>Volvé con memoria.</strong> En la app registrás la visita, tu nota y la reseña que queda para la comunidad.</p></div>
+          </div>
+          <PrimaryButton onClick={goRegister}>Empezar con FECA <Arrow /></PrimaryButton>
+        </div>
+        <div className="journey-visual">
+          <div className="journey-photo"><img alt="Tres personas compartiendo una salida en un café" src="/images/feca-cafe-friends.jpg" /></div>
+          <div className="journey-note"><span>feca / diario</span><strong>La próxima salida<br /><em>empieza acá.</em></strong><small>lugares · planes · reseñas</small></div>
         </div>
       </section>
 
       <section className="landing-app-bridge section-pad">
-        <div className="bridge-grid">
+        <div className="bridge-grid bridge-grid-v2">
           <div className="bridge-content">
-            <p className="eyebrow">La experiencia completa</p>
-            <h2>Primero registrate.<br />Después, descubrí.</h2>
-            <p>
-              Elegí tu ciudad para empezar a ver lugares. Cuando salgas, continuá en la app para guardar la visita.
-            </p>
-            <PrimaryButton className="bridge-cta" onClick={goRegister}>
-              Ver lugares con FECA <Arrow />
-            </PrimaryButton>
+            <p className="eyebrow">Web + app iOS</p>
+            <h2>La web abre la puerta. La app guarda la historia.</h2>
+            <p>Registrate para explorar y gestionar tus planes desde cualquier pantalla. Para registrar visitas, notas y reseñas, continuá en la app de iPhone.</p>
+            <PrimaryButton className="bridge-cta" onClick={goRegister}>Registrarme para ver lugares <Arrow /></PrimaryButton>
           </div>
-          <div className="bridge-image">
-            <img alt="Una salida guardada en FECA" src={FALLBACK_IMAGES[2]} />
-            <span className="bridge-image-caption">Tu red · tus lugares · tus notas</span>
+          <div className="bridge-image bridge-image-v2">
+            <img alt="Personas compartiendo un café en una salida" src="/images/feca-hero-documentary.jpg" />
+            <div className="bridge-image-ui"><span>próxima salida</span><strong>domingo · 11:00</strong><small>2 personas · por decidir</small></div>
           </div>
         </div>
       </section>
@@ -1267,6 +1313,190 @@ function CollectionRow({ diary, onClick }: { diary: WebDiary; onClick: () => voi
   );
 }
 
+function CreateCollectionPage() {
+  const { session } = useAuth();
+  const [name, setName] = useState("");
+  const [intro, setIntro] = useState("");
+  const [visibility, setVisibility] = useState<"private" | "unlisted" | "public">("private");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!session || !name.trim()) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const diary = await createWebDiary(session.accessToken, {
+        intro: intro.trim() || undefined,
+        name: name.trim(),
+        visibility,
+      });
+      track("diary_created", { diaryId: diary.id, source: "web" });
+      navigate(`/colecciones/${encodeURIComponent(diary.id)}`);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "No pudimos crear la colección.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <AppShell active="saved">
+      <button className="back-link detail-back" onClick={() => navigate("/guardados")} type="button">← Volver a guardados</button>
+      <section className="collection-create-page">
+        <p className="eyebrow">Nueva colección</p>
+        <h1>Guardemos una idea.</h1>
+        <p className="page-lede">Poné un nombre y después sumá los lugares que querés tener a mano para una próxima salida.</p>
+        <form className="collection-form" onSubmit={(event) => void submit(event)}>
+          <label className="field-label" htmlFor="new-collection-name">Nombre</label>
+          <input autoFocus className="text-input" id="new-collection-name" maxLength={80} onChange={(event) => setName(event.target.value)} placeholder="Cafés para una tarde lenta" value={name} />
+          <label className="field-label" htmlFor="new-collection-intro">Descripción breve</label>
+          <textarea className="text-input collection-textarea" id="new-collection-intro" maxLength={320} onChange={(event) => setIntro(event.target.value)} placeholder="Lugares para volver cuando tengamos tiempo." value={intro} />
+          <label className="field-label" htmlFor="new-collection-visibility">Quién puede verla</label>
+          <select className="text-input" id="new-collection-visibility" onChange={(event) => setVisibility(event.target.value as typeof visibility)} value={visibility}>
+            <option value="private">Sólo yo</option>
+            <option value="unlisted">Quienes tengan el link</option>
+            <option value="public">Pública</option>
+          </select>
+          {error && <p aria-live="polite" className="error-message">{error}</p>}
+          <button className="button button-primary" disabled={busy || !name.trim()} type="submit">{busy ? "Creando…" : "Crear colección"} <Arrow /></button>
+        </form>
+      </section>
+    </AppShell>
+  );
+}
+
+function CollectionDetailPage({ id }: { id: string }) {
+  const { session } = useAuth();
+  const [diary, setDiary] = useState<WebDiary | null>(null);
+  const [nearby, setNearby] = useState<NearbyPlace[]>([]);
+  const [name, setName] = useState("");
+  const [intro, setIntro] = useState("");
+  const [description, setDescription] = useState("");
+  const [visibility, setVisibility] = useState<"private" | "unlisted" | "public">("private");
+  const [placeId, setPlaceId] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!session) return;
+    let active = true;
+    setLoading(true);
+    setError(null);
+    void Promise.all([
+      fetchWebDiary(session.accessToken, id),
+      session.user.cityGooglePlaceId
+        ? fetchNearby(session.accessToken, { cityGooglePlaceId: session.user.cityGooglePlaceId, intent: "collection_web", limit: 18 }).catch(() => [] as NearbyPlace[])
+        : Promise.resolve([] as NearbyPlace[]),
+    ])
+      .then(([next, places]) => {
+        if (!active) return;
+        setDiary(next);
+        setName(next.name);
+        setIntro(next.intro || "");
+        setDescription(next.description || "");
+        setVisibility(next.visibility === "public" || next.visibility === "unlisted" ? next.visibility : "private");
+        setNearby(places);
+        setPlaceId((current) => current || places[0]?.googlePlaceId || "");
+        track("diary_view", { diaryId: id, source: "web" });
+      })
+      .catch((cause) => { if (active) setError(cause instanceof Error ? cause.message : "No pudimos abrir la colección."); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [id, session]);
+
+  const save = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!session || !diary || !name.trim()) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const next = await updateWebDiary(session.accessToken, diary.id, {
+        description: description.trim(),
+        intro: intro.trim(),
+        name: name.trim(),
+        visibility,
+      });
+      setDiary(next);
+      setName(next.name);
+      track("diary_updated", { diaryId: diary.id, source: "web" });
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "No pudimos guardar la colección.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const addPlace = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!session || !diary || !placeId) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const next = await addPlaceToWebDiary(session.accessToken, diary.id, placeId);
+      setDiary(next);
+      setPlaceId("");
+      track("diary_place_added", { diaryId: diary.id, source: "web" });
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "No pudimos sumar el lugar.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const share = async () => {
+    const url = `${window.location.origin}/colecciones/${encodeURIComponent(id)}`;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: diary?.name || "Colección FECA", text: "Mirá esta colección en FECA", url });
+      } else {
+        await navigator.clipboard.writeText(url);
+        setCopied(true);
+        window.setTimeout(() => setCopied(false), 2200);
+      }
+    } catch (cause) {
+      if (cause instanceof DOMException && cause.name === "AbortError") return;
+      setError("No pudimos compartir el link.");
+    }
+  };
+
+  if (loading) return <AppShell active="saved"><div className="detail-loading" /></AppShell>;
+  if (error && !diary) return <AppShell active="saved"><EmptyState message={error} /></AppShell>;
+  if (!diary) return <AppShell active="saved"><EmptyState message="Colección no encontrada." /></AppShell>;
+
+  const places = diary.orderedPlaces?.map((entry) => placeFromSummary(entry.place)) || diary.places?.map(placeFromSummary) || [];
+  const cover = diary.coverImageUrl || places[0]?.photoUrl || "/images/feca-cafe-friends.jpg";
+
+  return (
+    <AppShell active="saved">
+      <button className="back-link detail-back" onClick={() => navigate("/guardados")} type="button">← Volver a guardados</button>
+      <section className="collection-detail-heading">
+        <div><p className="eyebrow">Colección {diary.visibility === "public" ? "pública" : "privada"}</p><h1>{diary.name}</h1><p className="page-lede">{diary.intro || diary.description || "Una lista para convertir una idea en una salida."}</p></div>
+        <button className="button button-primary" onClick={() => void share()} type="button">{copied ? "Link copiado" : "Compartir colección"} <Arrow /></button>
+      </section>
+      {error && <p aria-live="polite" className="error-message">{error}</p>}
+      <div className="collection-detail-layout">
+        <main>
+          <div className="collection-detail-cover"><img alt="" src={cover} /></div>
+          <section className="collection-places-section">
+            <div className="section-heading-row"><div><p className="eyebrow">Lugares guardados</p><h2>{places.length ? `${places.length} para volver` : "Todavía está vacía"}</h2></div></div>
+            {places.length > 0 ? <div className="collection-place-list">{places.map((place, index) => <article className="collection-place-row" key={`${place.googlePlaceId}-${index}`}><img alt="" src={place.photoUrl || FALLBACK_IMAGES[index % FALLBACK_IMAGES.length]} /><div><p className="place-type">{place.primaryType === "restaurant" ? "Restaurante" : "Café"}</p><button className="collection-place-link" onClick={() => navigate(`/place/${encodeURIComponent(place.googlePlaceId)}`)} type="button">{place.name} <Arrow /></button><p>{place.address}</p></div></article>)}</div> : <div className="soft-empty"><strong>La colección empieza con una idea.</strong><p>Sumá un lugar desde el selector o guardalo mientras explorás.</p></div>}
+          </section>
+          <section className="collection-add-card">
+            <div><p className="eyebrow">Sumar un lugar</p><h2>Que no quede en “algún día”.</h2><p>Elegí un lugar cercano y guardalo directamente en esta colección.</p></div>
+            <form className="collection-add-form" onSubmit={(event) => void addPlace(event)}><label className="field-label" htmlFor="collection-place">Lugar de {session?.user.city || "tu ciudad"}</label><select className="text-input" id="collection-place" onChange={(event) => setPlaceId(event.target.value)} value={placeId}><option value="">Elegí un lugar</option>{nearby.map((place) => <option key={place.googlePlaceId} value={place.googlePlaceId}>{place.name}</option>)}</select><button className="button button-primary" disabled={busy || !placeId} type="submit">Sumar a la colección <Arrow /></button>{nearby.length === 0 && <p className="form-note">Elegí una ciudad en tu perfil para sumar lugares desde la web.</p>}</form>
+          </section>
+        </main>
+        <aside className="collection-editor-card"><p className="eyebrow">Editar colección</p><h2>Dejala como la pensaste.</h2><form className="collection-form collection-editor-form" onSubmit={(event) => void save(event)}><label className="field-label" htmlFor="collection-name">Nombre</label><input className="text-input" id="collection-name" maxLength={80} onChange={(event) => setName(event.target.value)} value={name} /><label className="field-label" htmlFor="collection-intro">Intro</label><textarea className="text-input collection-textarea" id="collection-intro" maxLength={320} onChange={(event) => setIntro(event.target.value)} value={intro} /><label className="field-label" htmlFor="collection-description">Descripción</label><textarea className="text-input collection-textarea" id="collection-description" maxLength={240} onChange={(event) => setDescription(event.target.value)} value={description} /><label className="field-label" htmlFor="collection-visibility">Visibilidad</label><select className="text-input" id="collection-visibility" onChange={(event) => setVisibility(event.target.value as typeof visibility)} value={visibility}><option value="private">Sólo yo</option><option value="unlisted">Quienes tengan el link</option><option value="public">Pública</option></select><button className="button button-light" disabled={busy || !name.trim()} type="submit">{busy ? "Guardando…" : "Guardar cambios"}</button></form></aside>
+      </div>
+      <AppBanner />
+    </AppShell>
+  );
+}
+
 function ReviewCard({ visit }: { visit: WebVisit }) {
   const place = placeFromSummary(visit.place);
   const openPlace = () => navigate(`/place/${encodeURIComponent(place.googlePlaceId)}`);
@@ -1320,7 +1550,7 @@ function SavedPage() {
     <AppShell active="saved">
       <section className="section-page-heading">
         <div><p className="eyebrow">Tu espacio</p><h1>Guardados</h1><p className="page-lede">Lugares, colecciones y reseñas para volver cuando quieras.</p></div>
-        <button className="button button-primary" onClick={() => openApp("saved")} type="button">Abrir mis colecciones <Arrow /></button>
+        <button className="button button-primary" onClick={() => navigate("/colecciones/nueva")} type="button">Crear colección <Arrow /></button>
       </section>
       <div aria-label="Secciones de guardados" className="saved-tabs" role="tablist">
         <button aria-selected={view === "collections"} className={view === "collections" ? "active" : ""} onClick={() => changeView("collections")} role="tab" type="button">Colecciones</button>
@@ -1331,9 +1561,9 @@ function SavedPage() {
           <section className="collections-section">
             <div className="section-heading-row"><div><p className="eyebrow">Tus listas</p><h2>Para volver a elegir</h2></div></div>
             <div className="collection-list">
-              <button className="collection-row collection-row-primary" onClick={() => openApp("saved")} type="button"><span className="collection-symbol">◎</span><span><strong>Quiero ir</strong><small>{savedPlaces.length} lugares guardados para una próxima salida.</small></span><span className="collection-arrow">→</span></button>
-              {diaries.map((diary) => <CollectionRow diary={diary} key={diary.id} onClick={() => openApp(`/diary/${encodeURIComponent(diary.id)}`)} />)}
-              <button className="collection-row collection-row-create" onClick={() => openApp("saved")} type="button"><span className="collection-symbol">+</span><span><strong>Crear una colección</strong><small>Armá una lista con nombre, lugares y un plan para compartir.</small></span><span className="collection-arrow">→</span></button>
+              <button className="collection-row collection-row-primary" onClick={() => navigate("/explore")} type="button"><span className="collection-symbol">◎</span><span><strong>Quiero ir</strong><small>{savedPlaces.length} lugares guardados para una próxima salida.</small></span><span className="collection-arrow">→</span></button>
+              {diaries.map((diary) => <CollectionRow diary={diary} key={diary.id} onClick={() => navigate(`/colecciones/${encodeURIComponent(diary.id)}`)} />)}
+              <button className="collection-row collection-row-create" onClick={() => navigate("/colecciones/nueva")} type="button"><span className="collection-symbol">+</span><span><strong>Crear una colección</strong><small>Armá una lista con nombre, lugares y un plan para compartir.</small></span><span className="collection-arrow">→</span></button>
             </div>
           </section>
           <section className="collections-section">
@@ -1414,6 +1644,8 @@ function ExplorePage() {
 function PlaceDetailPage({ id }: { id: string }) {
   const { session } = useAuth();
   const [place, setPlace] = useState<PlaceDetail | null>(null);
+  const [saved, setSaved] = useState(false);
+  const [saveBusy, setSaveBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -1424,8 +1656,31 @@ function PlaceDetailPage({ id }: { id: string }) {
       .then((next) => { if (active) { setPlace(next); track("place_detail_view", { placeId: id }); } })
       .catch(() => { if (active) setError("No pudimos abrir este lugar."); })
       .finally(() => { if (active) setLoading(false); });
+    void fetchWebPlaceSaved(session.accessToken, id)
+      .then((next) => { if (active) setSaved(next); })
+      .catch(() => { if (active) setSaved(false); });
     return () => { active = false; };
   }, [id, session]);
+
+  const toggleSaved = async () => {
+    if (!session || saveBusy) return;
+    const nextSaved = !saved;
+    setSaved(nextSaved);
+    setSaveBusy(true);
+    try {
+      if (nextSaved) {
+        await saveWebPlace(session.accessToken, id);
+      } else {
+        await unsaveWebPlace(session.accessToken, id);
+      }
+      track(nextSaved ? "place_saved" : "place_unsaved", { placeId: id, source: "web" });
+    } catch (cause) {
+      setSaved(!nextSaved);
+      setError(cause instanceof Error ? cause.message : "No pudimos actualizar tus guardados.");
+    } finally {
+      setSaveBusy(false);
+    }
+  };
 
   if (loading) return <AppShell active="explore"><div className="detail-loading" /></AppShell>;
   if (error || !place) return <AppShell active="explore"><EmptyState message={error || "Lugar no encontrado."} /></AppShell>;
@@ -1436,7 +1691,7 @@ function PlaceDetailPage({ id }: { id: string }) {
       <button className="back-link detail-back" onClick={() => navigate("/explore")} type="button">← Volver a explorar</button>
       <article className="place-detail">
         <div className="detail-hero"><img alt="" src={hero} onError={(event) => { event.currentTarget.src = FALLBACK_IMAGES[0]; }} /><div className="detail-hero-overlay" /><div className="detail-hero-copy"><p className="eyebrow eyebrow-light">{place.primaryType === "restaurant" ? "Restaurante" : "Café"}</p><h1>{place.name}</h1><p>{place.address}</p></div></div>
-        <div className="detail-body"><div className="detail-facts">{place.openingChip && <span className="fact-pill">{place.openingChip}</span>}{place.rating && <span className="fact-pill">★ {place.rating.toFixed(1)}{place.userRatingCount ? ` · ${place.userRatingCount}` : ""}</span>}</div>{place.editorialSummary && <p className="detail-summary">{place.editorialSummary}</p>}<div className="detail-actions"><button className="button button-dark" onClick={() => openApp(`/place/${encodeURIComponent(id)}`)} type="button">Registrar visita en la app <Arrow /></button>{place.googleMapsUri && <a className="button button-light" href={place.googleMapsUri} rel="noreferrer" target="_blank">Abrir en Maps ↗</a>}</div><div className="detail-note"><span className="detail-note-seal">f</span><p>La web te deja descubrir. Para registrar la visita, guardar una nota o compartirla, continuá en FECA para iPhone.</p></div></div>
+        <div className="detail-body"><div className="detail-facts">{place.openingChip && <span className="fact-pill">{place.openingChip}</span>}{place.rating && <span className="fact-pill">★ {place.rating.toFixed(1)}{place.userRatingCount ? ` · ${place.userRatingCount}` : ""}</span>}</div>{place.editorialSummary && <p className="detail-summary">{place.editorialSummary}</p>}<div className="detail-actions"><button className={`button ${saved ? "button-light" : "button-primary"}`} disabled={saveBusy} onClick={() => void toggleSaved()} type="button">{saved ? "Guardado" : "Guardar lugar"} <Arrow /></button><button className="button button-dark" onClick={() => openApp(`/place/${encodeURIComponent(id)}`)} type="button">Registrar visita en la app <Arrow /></button>{place.googleMapsUri && <a className="button button-light" href={place.googleMapsUri} rel="noreferrer" target="_blank">Abrir en Maps ↗</a>}</div><div className="detail-note"><span className="detail-note-seal">f</span><p>La web te deja descubrir, guardar y organizar. Para registrar la visita, tu nota y la reseña, continuá en FECA para iPhone.</p></div></div>
         <PlaceReviews id={id} place={place} />
       </article>
     </AppShell>
@@ -1464,6 +1719,8 @@ function AppRouter() {
   if (route.kind === "plans") return <PlansPage />;
   if (route.kind === "create-plan") return <CreatePlanPage />;
   if (route.kind === "plan") return <PlanDetailPage id={route.id} />;
+  if (route.kind === "create-collection") return <CreateCollectionPage />;
+  if (route.kind === "collection") return <CollectionDetailPage id={route.id} />;
   if (route.kind === "saved") return <SavedPage />;
   return <PlaceDetailPage id={route.id} />;
 }

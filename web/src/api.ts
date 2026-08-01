@@ -147,6 +147,12 @@ export type WebDiary = {
   intro?: string | null;
   coverImageUrl?: string | null;
   places?: WebPlaceSummary[];
+  orderedPlaces?: Array<{
+    note?: string;
+    place: WebPlaceSummary;
+    position: number;
+  }>;
+  visibility?: "private" | "unlisted" | "public" | string | null;
   publishedAt?: string | null;
 };
 
@@ -398,6 +404,102 @@ export async function fetchWebDiaries(accessToken: string) {
     "/v1/me/diaries",
   );
   return payload.diaries ?? [];
+}
+
+export async function fetchWebDiary(accessToken: string, diaryId: string) {
+  const payload = await authorizedJsonRequest<{ diary?: WebDiary }>(
+    accessToken,
+    `/v1/diaries/${encodeURIComponent(diaryId)}`,
+  );
+  if (!payload.diary) throw new Error("No pudimos abrir la colección.");
+  return payload.diary;
+}
+
+export async function createWebDiary(
+  accessToken: string,
+  input: {
+    name: string;
+    description?: string;
+    intro?: string;
+    visibility?: "private" | "unlisted" | "public";
+  },
+) {
+  const payload = await authorizedJsonRequest<{ diary?: WebDiary }>(
+    accessToken,
+    "/v1/diaries",
+    {
+      body: JSON.stringify(input),
+      headers: { "Content-Type": "application/json" },
+      method: "POST",
+    },
+  );
+  if (!payload.diary) throw new Error("No pudimos crear la colección.");
+  return payload.diary;
+}
+
+export async function updateWebDiary(
+  accessToken: string,
+  diaryId: string,
+  input: {
+    name?: string;
+    description?: string;
+    intro?: string;
+    visibility?: "private" | "unlisted" | "public";
+  },
+) {
+  const payload = await authorizedJsonRequest<{ diary?: WebDiary }>(
+    accessToken,
+    `/v1/diaries/${encodeURIComponent(diaryId)}`,
+    {
+      body: JSON.stringify(input),
+      headers: { "Content-Type": "application/json" },
+      method: "PATCH",
+    },
+  );
+  if (!payload.diary) throw new Error("No pudimos guardar la colección.");
+  return payload.diary;
+}
+
+export async function addPlaceToWebDiary(
+  accessToken: string,
+  diaryId: string,
+  googlePlaceId: string,
+) {
+  const payload = await authorizedJsonRequest<{ diary?: WebDiary }>(
+    accessToken,
+    `/v1/diaries/${encodeURIComponent(diaryId)}/places`,
+    {
+      body: JSON.stringify({ googlePlaceId }),
+      headers: { "Content-Type": "application/json" },
+      method: "POST",
+    },
+  );
+  if (!payload.diary) throw new Error("No pudimos sumar el lugar.");
+  return payload.diary;
+}
+
+export async function fetchWebPlaceSaved(accessToken: string, googlePlaceId: string) {
+  const payload = await authorizedJsonRequest<{ saved?: boolean }>(
+    accessToken,
+    `/v1/places/${encodeURIComponent(googlePlaceId)}/saved`,
+  );
+  return Boolean(payload.saved);
+}
+
+export async function saveWebPlace(accessToken: string, googlePlaceId: string) {
+  await authorizedJsonRequest<{ saved?: boolean }>(
+    accessToken,
+    `/v1/places/${encodeURIComponent(googlePlaceId)}/save`,
+    { method: "POST" },
+  );
+}
+
+export async function unsaveWebPlace(accessToken: string, googlePlaceId: string) {
+  await authorizedJsonRequest<{ saved?: boolean }>(
+    accessToken,
+    `/v1/places/${encodeURIComponent(googlePlaceId)}/save`,
+    { method: "DELETE" },
+  );
 }
 
 export async function searchCities(accessToken: string, query: string) {
