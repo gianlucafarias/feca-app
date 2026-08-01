@@ -318,7 +318,7 @@ export default function GroupDetailScreen() {
 
   const inviteCode =
     isPublicPeek ? null : (group.inviteCode?.trim() ?? null);
-  const inviteLink = inviteCode ? `https://feca.app/g/${inviteCode}` : null;
+  const inviteLink = inviteCode ? `https://feca.cc/invite/${inviteCode}` : null;
 
   const upcoming = group.events.filter((e) => e.status !== "completed");
   const past = group.events.filter((e) => e.status === "completed");

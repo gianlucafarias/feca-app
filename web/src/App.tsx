@@ -8,14 +8,22 @@ import {
 } from "react";
 
 import {
+  addWebGroupEvent,
+  createWebGroup,
   fetchNearby,
+  fetchWebGroup,
+  fetchWebGroupInvite,
   fetchPlaceDetail,
   fetchWebDiaries,
   fetchWebFriendPlans,
   fetchWebGroups,
   fetchWebSavedPlaces,
   fetchWebVisits,
+  joinWebGroupByCode,
+  leaveWebGroup,
   searchCities,
+  setWebGroupEventRsvp,
+  updateWebGroup,
   type CitySuggestion,
   type NearbyPlace,
   type PlaceDetail,
@@ -66,6 +74,7 @@ const PRIVACY_URL =
   (import.meta.env.VITE_PRIVACY_URL as string | undefined)?.trim() || "#";
 const IOS_APP_STORE_URL =
   (import.meta.env.VITE_IOS_APP_STORE_URL as string | undefined)?.trim() ?? "";
+const AUTH_REDIRECT_KEY = "feca:web-auth-redirect";
 
 const FALLBACK_IMAGES = [
   "/images/onboarding-1.jpg",
@@ -105,11 +114,33 @@ function usePathname() {
   return pathname;
 }
 
+function rememberAuthRedirect(path: string) {
+  if (path.startsWith("/")) {
+    window.sessionStorage.setItem(AUTH_REDIRECT_KEY, path);
+  }
+}
+
+function consumeAuthRedirect() {
+  const path = window.sessionStorage.getItem(AUTH_REDIRECT_KEY);
+  window.sessionStorage.removeItem(AUTH_REDIRECT_KEY);
+  return path?.startsWith("/") ? path : null;
+}
+
 function isCityReady(user: { city?: string; cityGooglePlaceId?: string }) {
   return Boolean(user.city?.trim() && user.cityGooglePlaceId?.trim());
 }
 
 function routeFor(pathname: string) {
+  if (pathname.startsWith("/invite/") || pathname.startsWith("/invitacion/")) {
+    const prefix = pathname.startsWith("/invite/") ? "/invite/" : "/invitacion/";
+    return { kind: "invite" as const, code: decodeURIComponent(pathname.slice(prefix.length)) };
+  }
+  if (pathname.startsWith("/planes/invitacion/")) {
+    return {
+      kind: "invite" as const,
+      code: decodeURIComponent(pathname.slice("/planes/invitacion/".length)),
+    };
+  }
   if (pathname.startsWith("/place/")) {
     return { kind: "place" as const, id: decodeURIComponent(pathname.slice("/place/".length)) };
   }
@@ -117,6 +148,10 @@ function routeFor(pathname: string) {
   if (pathname === "/entrar") return { kind: "login" as const };
   if (pathname === "/app" || pathname === "/app/") return { kind: "home" as const };
   if (pathname === "/explore" || pathname === "/explore/") return { kind: "explore" as const };
+  if (pathname === "/planes/nuevo" || pathname === "/planes/nuevo/") return { kind: "create-plan" as const };
+  if (pathname.startsWith("/planes/") && pathname !== "/planes/") {
+    return { kind: "plan" as const, id: decodeURIComponent(pathname.slice("/planes/".length)) };
+  }
   if (pathname === "/planes" || pathname === "/planes/") return { kind: "plans" as const };
   if (pathname === "/guardados" || pathname === "/guardados/") return { kind: "saved" as const };
   if (pathname === "/registro/ciudad") return { kind: "city" as const };
@@ -409,10 +444,16 @@ function GoogleButton({
 function AuthPage({ mode }: { mode: "register" | "login" }) {
   const { clearError, error, isSigningIn, session, signInWithGoogle } = useAuth();
   const [localError, setLocalError] = useState<string | null>(null);
+  const redirectedSession = useRef<string | null>(null);
 
   useEffect(() => {
-    if (!session) return;
-    navigate(isCityReady(session.user) ? "/app" : "/registro/ciudad");
+    if (!session || redirectedSession.current === session.accessToken) return;
+    redirectedSession.current = session.accessToken;
+    if (!isCityReady(session.user)) {
+      navigate("/registro/ciudad");
+      return;
+    }
+    navigate(consumeAuthRedirect() || "/app");
   }, [session]);
 
   const handleToken = async (idToken: string) => {
@@ -421,7 +462,6 @@ function AuthPage({ mode }: { mode: "register" | "login" }) {
     try {
       const next = await signInWithGoogle(idToken);
       track("places_unlock_attempt", { isNewUser: !isCityReady(next.user) });
-      navigate(isCityReady(next.user) ? "/app" : "/registro/ciudad");
     } catch {
       // The provider exposes the message below the CTA.
     }
@@ -508,7 +548,7 @@ function CityGate() {
       await saveCity(city);
       track("city_complete", { city: city.city });
       track("places_unlocked");
-      navigate("/app");
+      navigate(consumeAuthRedirect() || "/app");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "No pudimos guardar tu ciudad.");
     } finally {
@@ -793,13 +833,13 @@ function PlanCard({ group }: { group: WebGroup }) {
     : `${members.length || 1} ${members.length === 1 ? "persona" : "personas"} · Sin próxima fecha`;
 
   return (
-    <button className="plan-card" onClick={() => openApp(`/group/${encodeURIComponent(group.id)}`)} type="button">
+    <button className="plan-card" onClick={() => navigate(`/planes/${encodeURIComponent(group.id)}`)} type="button">
       <div className="plan-card-image"><img alt="" src={image} /><span className="plan-card-symbol">+</span></div>
       <div className="plan-card-body">
         <span className="eyebrow">Plan compartido</span>
         <strong>{group.name}</strong>
         <p>{subtitle}</p>
-        <span className="plan-card-link">Abrir en la app <Arrow /></span>
+        <span className="plan-card-link">Gestionar plan <Arrow /></span>
       </div>
     </button>
   );
@@ -809,7 +849,7 @@ function FriendPlanCard({ plan }: { plan: WebFriendPlan }) {
   const image = FALLBACK_IMAGES[2];
   const next = plan.nextEvent;
   return (
-    <button className="plan-card friend-plan-card" onClick={() => openApp(`/group/${encodeURIComponent(plan.id)}`)} type="button">
+    <button className="plan-card friend-plan-card" onClick={() => navigate(`/planes/${encodeURIComponent(plan.id)}`)} type="button">
       <div className="plan-card-image"><img alt="" src={image} /><span className="plan-card-symbol">◎</span></div>
       <div className="plan-card-body">
         <span className="eyebrow">De tu red</span>
@@ -818,6 +858,40 @@ function FriendPlanCard({ plan }: { plan: WebFriendPlan }) {
         <span className="plan-card-link">Ver el plan <Arrow /></span>
       </div>
     </button>
+  );
+}
+
+function JoinPlanCode() {
+  const [code, setCode] = useState("");
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    const normalized = code.trim().toUpperCase();
+    if (normalized.length < 4) return;
+    navigate(`/invite/${encodeURIComponent(normalized)}`);
+  };
+
+  return (
+    <section className="invite-code-card">
+      <div>
+        <p className="eyebrow">Te invitaron</p>
+        <h2>Sumate a un plan con un código.</h2>
+        <p>Podés abrir el link que te pasaron o pegar acá su código de invitación.</p>
+      </div>
+      <form className="invite-code-form" onSubmit={submit}>
+        <label className="sr-only" htmlFor="plan-invite-code">Código de invitación</label>
+        <input
+          autoCapitalize="characters"
+          className="text-input"
+          id="plan-invite-code"
+          maxLength={32}
+          onChange={(event) => setCode(event.target.value)}
+          placeholder="Ej. F7K2Q9"
+          value={code}
+        />
+        <button className="button button-dark" disabled={code.trim().length < 4} type="submit">Abrir invitación <Arrow /></button>
+      </form>
+    </section>
   );
 }
 
@@ -858,19 +932,20 @@ function PlansPage() {
           <h1>Planes</h1>
           <p className="page-lede">Salidas con fecha y lugar con tu gente.</p>
         </div>
-        <button className="button button-primary" onClick={() => openApp("group/new")} type="button">Crear un plan <Arrow /></button>
+        <button className="button button-primary" onClick={() => navigate("/planes/nuevo")} type="button">Crear un plan <Arrow /></button>
       </section>
       <section className="plan-intro-card">
         <span className="plan-intro-mark">+</span>
         <div><p className="eyebrow">Organizar una salida</p><h2>Del “algún día” a una fecha concreta.</h2><p>Elegí un lugar, proponé cuándo y sumá a las personas con las que querés compartirlo.</p></div>
-        <AppLink onClick={() => openApp("group/new")}>Armarlo en la app <Arrow /></AppLink>
+        <AppLink onClick={() => navigate("/planes/nuevo")}>Armarlo en la web <Arrow /></AppLink>
       </section>
+      <JoinPlanCode />
       {error ? <EmptyState message={error} /> : null}
       {!error && (
         <>
           <section className="plans-section">
             <div className="section-heading-row"><div><p className="eyebrow">Lo que organizaste</p><h2>Mis planes</h2></div><span className="result-count">{groups.length ? `${groups.length} ${groups.length === 1 ? "plan" : "planes"}` : ""}</span></div>
-            {loading ? <div className="plan-grid"><div className="plan-skeleton" /><div className="plan-skeleton" /></div> : groups.length > 0 ? <div className="plan-grid">{groups.map((group) => <PlanCard group={group} key={group.id} />)}</div> : <div className="soft-empty"><strong>Todavía no tenés planes.</strong><p>Creá uno en la app, elegí el lugar y dejá que la salida empiece a tomar forma.</p><AppLink onClick={() => openApp("group/new")}>Crear el primero <Arrow /></AppLink></div>}
+            {loading ? <div className="plan-grid"><div className="plan-skeleton" /><div className="plan-skeleton" /></div> : groups.length > 0 ? <div className="plan-grid">{groups.map((group) => <PlanCard group={group} key={group.id} />)}</div> : <div className="soft-empty"><strong>Todavía no tenés planes.</strong><p>Creá uno acá, sumá un lugar y dejá que la salida empiece a tomar forma.</p><AppLink onClick={() => navigate("/planes/nuevo")}>Crear el primero <Arrow /></AppLink></div>}
           </section>
           <section className="plans-section">
             <div className="section-heading-row"><div><p className="eyebrow">Actividad de tu red</p><h2>Planes de tus amigos</h2></div></div>
@@ -878,6 +953,304 @@ function PlansPage() {
           </section>
         </>
       )}
+      <AppBanner />
+    </AppShell>
+  );
+}
+
+function InvitePage({ code }: { code: string }) {
+  const { session } = useAuth();
+  const normalizedCode = code.trim().toUpperCase();
+  const [invite, setInvite] = useState<WebGroup | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [joining, setJoining] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!normalizedCode) {
+      setError("El link de invitación está incompleto.");
+      setLoading(false);
+      return;
+    }
+    let active = true;
+    void fetchWebGroupInvite(normalizedCode)
+      .then((group) => { if (active) setInvite(group); })
+      .catch((cause) => {
+        if (active) setError(cause instanceof Error ? cause.message : "La invitación no está disponible.");
+      })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [normalizedCode]);
+
+  const accept = async () => {
+    if (!session) {
+      rememberAuthRedirect(`/invite/${encodeURIComponent(normalizedCode)}`);
+      navigate("/entrar");
+      return;
+    }
+    setJoining(true);
+    setError(null);
+    try {
+      const group = await joinWebGroupByCode(session.accessToken, normalizedCode);
+      track("group_invite_accepted", { groupId: group.id, source: "web" });
+      const destination = `/planes/${encodeURIComponent(group.id)}`;
+      if (!isCityReady(session.user)) {
+        rememberAuthRedirect(destination);
+        navigate("/registro/ciudad");
+      } else {
+        navigate(destination);
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "No pudimos aceptar la invitación.");
+    } finally {
+      setJoining(false);
+    }
+  };
+
+  if (loading) {
+    return <main className="invite-page"><div className="invite-card invite-card-loading"><span className="loading-mark">feca</span></div></main>;
+  }
+
+  return (
+    <main className="invite-page">
+      <header className="invite-header"><Brand /><span>Una invitación de FECA</span></header>
+      <section className="invite-card">
+        <div className="invite-card-art"><img alt="Una mesa lista para compartir" src={FALLBACK_IMAGES[0]} /><div className="invite-card-art-overlay" /><span className="invite-seal">+</span></div>
+        <div className="invite-card-content">
+          {error || !invite ? (
+            <>
+              <p className="eyebrow">Invitación</p>
+              <h1>No pudimos abrir este plan.</h1>
+              <p className="invite-lede">El link puede haber vencido o estar incompleto. Pedile a quien te invitó que te lo comparta de nuevo.</p>
+              <AppLink onClick={() => navigate("/")}>Volver al inicio <Arrow /></AppLink>
+            </>
+          ) : (
+            <>
+              <p className="eyebrow">Te invitaron a salir</p>
+              <h1>{invite.name}</h1>
+              <p className="invite-lede">{invite.createdBy?.displayName || "Alguien de tu gente"} armó este plan en FECA.</p>
+              <div className="invite-facts">
+                <span>{invite.memberCount || 1} {(invite.memberCount || 1) === 1 ? "persona" : "personas"}</span>
+                <span>{invite.events?.length || 0} {(invite.events?.length || 0) === 1 ? "salida" : "salidas"}</span>
+              </div>
+              {invite.events && invite.events.length > 0 ? (
+                <div className="invite-event-preview">
+                  {invite.events.slice(0, 2).map((event) => <div key={event.id}><strong>{event.place.name}</strong><span>{dateLabel(event.date)} · {event.place.address || "Lugar en FECA"}</span></div>)}
+                </div>
+              ) : <p className="invite-empty-note">Todavía no tiene una fecha definida. Podés sumarte y ayudar a organizarla.</p>}
+              {error && <p aria-live="polite" className="error-message">{error}</p>}
+              <button className="button button-primary invite-accept" disabled={joining} onClick={() => void accept()} type="button">{joining ? "Sumando…" : session ? "Sumarme al plan" : "Entrar para sumarme"}<Arrow /></button>
+              <p className="invite-footnote">Al sumarte vas a poder ver el plan, proponer una salida y responder desde la web.</p>
+            </>
+          )}
+        </div>
+      </section>
+    </main>
+  );
+}
+
+function CreatePlanPage() {
+  const { session } = useAuth();
+  const [name, setName] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    const nextName = name.trim();
+    if (!session || nextName.length === 0) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const group = await createWebGroup(session.accessToken, nextName);
+      track("group_created", { groupId: group.id, source: "web" });
+      navigate(`/planes/${encodeURIComponent(group.id)}`);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "No pudimos crear el plan.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <AppShell active="plans">
+      <button className="back-link detail-back" onClick={() => navigate("/planes")} type="button">← Volver a planes</button>
+      <section className="create-plan-page">
+        <p className="eyebrow">Nueva salida</p>
+        <h1>Armemos un plan.</h1>
+        <p className="page-lede">Poné el nombre y después sumá un lugar, una fecha y a tu gente.</p>
+        <form className="create-plan-form" onSubmit={(event) => void submit(event)}>
+          <label className="field-label" htmlFor="new-plan-name">Nombre del plan</label>
+          <input autoFocus className="text-input" id="new-plan-name" maxLength={80} onChange={(event) => setName(event.target.value)} placeholder="Brunch del domingo" value={name} />
+          {error && <p aria-live="polite" className="error-message">{error}</p>}
+          <button className="button button-primary" disabled={busy || !name.trim()} type="submit">{busy ? "Creando…" : "Crear plan"} <Arrow /></button>
+        </form>
+      </section>
+    </AppShell>
+  );
+}
+
+function PlanDetailPage({ id }: { id: string }) {
+  const { session } = useAuth();
+  const [group, setGroup] = useState<WebGroup | null>(null);
+  const [places, setPlaces] = useState<NearbyPlace[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [name, setName] = useState("");
+  const [visibility, setVisibility] = useState<"private" | "public_followers">("private");
+  const [proposalPolicy, setProposalPolicy] = useState<"all_members" | "owner_only">("all_members");
+  const [eventPlaceId, setEventPlaceId] = useState("");
+  const [eventDate, setEventDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [copied, setCopied] = useState(false);
+
+  const loadGroup = async () => {
+    if (!session) return;
+    const next = await fetchWebGroup(session.accessToken, id);
+    setGroup(next);
+    setName(next.name);
+    setVisibility(next.visibility === "public_followers" ? "public_followers" : "private");
+    setProposalPolicy(next.placeProposalPolicy === "owner_only" ? "owner_only" : "all_members");
+  };
+
+  useEffect(() => {
+    if (!session) return;
+    let active = true;
+    setLoading(true);
+    setError(null);
+    void Promise.all([
+      fetchWebGroup(session.accessToken, id),
+      session.user.cityGooglePlaceId
+        ? fetchNearby(session.accessToken, { cityGooglePlaceId: session.user.cityGooglePlaceId, intent: "plan_event_web", limit: 18 })
+            .catch(() => [] as NearbyPlace[])
+        : Promise.resolve([] as NearbyPlace[]),
+    ])
+      .then(([next, nearby]) => {
+        if (!active) return;
+        setGroup(next);
+        setName(next.name);
+        setVisibility(next.visibility === "public_followers" ? "public_followers" : "private");
+        setProposalPolicy(next.placeProposalPolicy === "owner_only" ? "owner_only" : "all_members");
+        setPlaces(nearby);
+        setEventPlaceId((current) => current || nearby[0]?.googlePlaceId || "");
+      })
+      .catch((cause) => { if (active) setError(cause instanceof Error ? cause.message : "No pudimos abrir este plan."); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [id, session]);
+
+  const member = group?.members?.find((item) => item.user?.id === session?.user.id);
+  const isMember = Boolean(group && (group.viewerMembership === "active" || Boolean(member && member.accepted !== false && member.status !== "left" && member.status !== "declined")));
+  const isAdmin = Boolean(group && (group.createdBy?.id === session?.user.id || member?.role === "owner" || member?.role === "admin"));
+  const canPropose = Boolean(isMember && (group?.placeProposalPolicy !== "owner_only" || group.createdBy?.id === session?.user.id));
+  const inviteUrl = group?.inviteCode ? `${window.location.origin}/invite/${encodeURIComponent(group.inviteCode)}` : null;
+
+  const saveSettings = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!session || !group || !isAdmin || !name.trim()) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const next = await updateWebGroup(session.accessToken, group.id, { name: name.trim(), visibility, placeProposalPolicy: proposalPolicy });
+      setGroup(next);
+      setName(next.name);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "No pudimos guardar los cambios.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const addEvent = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!session || !group || !canPropose || !eventPlaceId || !eventDate) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await addWebGroupEvent(session.accessToken, group.id, { date: eventDate, googlePlaceId: eventPlaceId });
+      await loadGroup();
+      track("group_event_proposed", { groupId: group.id, source: "web" });
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "No pudimos sumar la salida.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const updateRsvp = async (eventId: string, rsvp: "going" | "maybe" | "declined" | "none") => {
+    if (!session || !group || !isMember) return;
+    setBusy(true);
+    setError(null);
+    try {
+      setGroup(await setWebGroupEventRsvp(session.accessToken, group.id, eventId, rsvp));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "No pudimos actualizar tu respuesta.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const shareInvite = async () => {
+    if (!inviteUrl || !group) return;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: `Invitación a ${group.name}`, text: `Sumate a mi plan en FECA: ${inviteUrl}`, url: inviteUrl });
+      } else {
+        await navigator.clipboard.writeText(inviteUrl);
+        setCopied(true);
+        window.setTimeout(() => setCopied(false), 2200);
+      }
+    } catch (cause) {
+      if (cause instanceof DOMException && cause.name === "AbortError") return;
+      setError("No pudimos compartir el link. Copialo e intentá de nuevo.");
+    }
+  };
+
+  const leave = async () => {
+    if (!session || !group || !isMember || isAdmin) return;
+    if (!window.confirm("¿Querés salir de este plan?")) return;
+    setBusy(true);
+    try {
+      await leaveWebGroup(session.accessToken, group.id);
+      navigate("/planes");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "No pudimos salir del plan.");
+      setBusy(false);
+    }
+  };
+
+  if (loading) return <AppShell active="plans"><div className="detail-loading plan-detail-loading" /></AppShell>;
+  if (error && !group) return <AppShell active="plans"><EmptyState message={error} /></AppShell>;
+  if (!group) return <AppShell active="plans"><EmptyState message="Plan no encontrado." /></AppShell>;
+
+  const events = group.events ?? [];
+  const members = (group.members ?? []).filter((item) => item.status !== "left" && item.status !== "declined");
+
+  return (
+    <AppShell active="plans">
+      <button className="back-link detail-back" onClick={() => navigate("/planes")} type="button">← Volver a planes</button>
+      <section className="plan-detail-heading">
+        <div><p className="eyebrow">{isMember ? "Tu plan compartido" : "Plan público"}</p><h1>{group.name}</h1><p className="page-lede">Un lugar para decidir juntos dónde y cuándo salir.</p></div>
+        <div className="plan-detail-actions">
+          {inviteUrl && <button className="button button-primary" onClick={() => void shareInvite()} type="button">{copied ? "Link copiado" : "Invitar gente"} <Arrow /></button>}
+          {isMember && !isAdmin && <button className="button button-light" disabled={busy} onClick={() => void leave()} type="button">Salir del plan</button>}
+        </div>
+      </section>
+      {error && <p aria-live="polite" className="error-message plan-error">{error}</p>}
+      <div className="plan-detail-layout">
+        <main className="plan-detail-main">
+          <section className="plan-manage-card">
+            <div className="section-heading-row"><div><p className="eyebrow">La salida</p><h2>Fechas y lugares</h2></div><span className="result-count">{events.length ? `${events.length} ${events.length === 1 ? "salida" : "salidas"}` : ""}</span></div>
+            {events.length > 0 ? <div className="plan-event-list">{events.map((event) => { const rsvp = event.myRsvp || "none"; return <article className="plan-event-row" key={event.id}><div className="plan-event-marker">{event.status === "confirmed" ? "✓" : "+"}</div><div className="plan-event-copy"><p className="eyebrow">{event.status === "confirmed" ? "Confirmada" : event.status === "completed" ? "Pasada" : "Propuesta"}</p><h3>{event.place.name}</h3><p>{dateLabel(event.date)} · {event.place.address || "Lugar en FECA"}</p><div className="rsvp-row">{([['going', 'Voy'], ['maybe', 'Tal vez'], ['declined', 'No voy']] as const).map(([value, label]) => <button className={`rsvp-choice ${rsvp === value ? "active" : ""}`} disabled={!isMember || event.allowsRsvp === false || busy} key={value} onClick={() => void updateRsvp(event.id, value)} type="button">{label}</button>)}</div></div></article>; })}</div> : <div className="soft-empty"><strong>El plan todavía está abierto.</strong><p>Sumá el primer lugar y una fecha para que todos puedan decidir.</p></div>}
+          </section>
+          {canPropose && <section className="plan-manage-card plan-event-form-card"><div><p className="eyebrow">Organizar</p><h2>Proponer una salida</h2><p>Elegí un lugar de tu ciudad y una fecha para compartirla con el grupo.</p></div><form className="plan-event-form" onSubmit={(event) => void addEvent(event)}><label className="field-label" htmlFor="event-place">Lugar</label><select className="text-input" id="event-place" onChange={(event) => setEventPlaceId(event.target.value)} value={eventPlaceId}><option value="">Elegí un lugar</option>{places.map((place) => <option key={place.googlePlaceId} value={place.googlePlaceId}>{place.name}</option>)}</select><label className="field-label" htmlFor="event-date">Fecha</label><input className="text-input" id="event-date" onChange={(event) => setEventDate(event.target.value)} type="date" value={eventDate} /><button className="button button-primary" disabled={busy || !eventPlaceId || !eventDate} type="submit">Sumar al plan <Arrow /></button>{places.length === 0 && <p className="form-note">Elegí una ciudad en tu perfil para proponer lugares desde la web.</p>}</form></section>}
+        </main>
+        <aside className="plan-detail-aside">
+          {inviteUrl && <section className="plan-side-card plan-invite-card"><span className="plan-side-symbol">↗</span><p className="eyebrow">Invitación</p><h2>Que nadie se quede afuera.</h2><p>Compartí este link para que se sumen directamente al plan.</p><button className="button button-dark" onClick={() => void shareInvite()} type="button">{copied ? "Link copiado" : "Compartir link"} <Arrow /></button><code>{inviteUrl}</code></section>}
+          <section className="plan-side-card"><div className="section-heading-row"><div><p className="eyebrow">La gente</p><h2>Miembros</h2></div><span className="result-count">{group.memberCount ?? members.length}</span></div>{members.length > 0 ? <div className="member-list">{members.map((item) => <div className="member-row" key={item.user?.id || item.role}><span className="member-avatar">{(item.user?.displayName || "F").slice(0, 1).toUpperCase()}</span><span><strong>{item.user?.displayName || "Persona invitada"}</strong><small>{item.role === "owner" ? "Creador" : item.role === "admin" ? "Admin" : item.status === "invited" ? "Invitado" : "Miembro"}</small></span></div>)}</div> : <p className="form-note">La lista de miembros aparece cuando te sumás al plan.</p>}</section>
+          {isAdmin && <section className="plan-side-card"><div><p className="eyebrow">Administrar</p><h2>Ajustes del plan</h2></div><form className="plan-settings-form" onSubmit={(event) => void saveSettings(event)}><label className="field-label" htmlFor="plan-name">Nombre</label><input className="text-input" id="plan-name" maxLength={80} onChange={(event) => setName(event.target.value)} value={name} /><label className="field-label" htmlFor="plan-visibility">Quién puede verlo</label><select className="text-input" id="plan-visibility" onChange={(event) => setVisibility(event.target.value as "private" | "public_followers")} value={visibility}><option value="private">Solo quienes tienen el link</option><option value="public_followers">Mis seguidores</option></select><label className="field-label" htmlFor="plan-proposal-policy">Quién propone lugares</label><select className="text-input" id="plan-proposal-policy" onChange={(event) => setProposalPolicy(event.target.value as "all_members" | "owner_only")} value={proposalPolicy}><option value="all_members">Todo el grupo</option><option value="owner_only">Solo quien lo creó</option></select><button className="button button-light" disabled={busy || !name.trim()} type="submit">Guardar cambios</button></form></section>}
+        </aside>
+      </div>
       <AppBanner />
     </AppShell>
   );
@@ -1082,12 +1455,15 @@ function AppRouter() {
   if (isHydrating) return <LoadingScreen />;
   if (route.kind === "landing") return <LandingPage />;
   if (route.kind === "register" || route.kind === "login") return <AuthPage mode={route.kind} />;
+  if (route.kind === "invite") return <InvitePage code={route.code} />;
   if (!session) return <AuthPage mode="register" />;
   if (route.kind === "city") return <CityGate />;
   if (!isCityReady(session.user)) return <CityGate />;
   if (route.kind === "home") return <HomePage />;
   if (route.kind === "explore") return <ExplorePage />;
   if (route.kind === "plans") return <PlansPage />;
+  if (route.kind === "create-plan") return <CreatePlanPage />;
+  if (route.kind === "plan") return <PlanDetailPage id={route.id} />;
   if (route.kind === "saved") return <SavedPage />;
   return <PlaceDetailPage id={route.id} />;
 }

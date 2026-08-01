@@ -1,7 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import * as Clipboard from "expo-clipboard";
 import { useState } from "react";
-import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { Modal, Pressable, Share, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { fecaTheme } from "@/theme/feca";
@@ -28,6 +28,19 @@ export function SharePlanSheet({
     await Clipboard.setStringAsync(inviteLink);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
+  };
+
+  const handleShare = async () => {
+    if (!inviteLink) return;
+    try {
+      await Share.share({
+        message: `Sumate a mi plan en FECA: ${inviteLink}`,
+        title: "Invitación a un plan de FECA",
+        url: inviteLink,
+      });
+    } catch {
+      // Cancelar la hoja del sistema no cambia el estado del plan.
+    }
   };
 
   return (
@@ -81,6 +94,11 @@ export function SharePlanSheet({
                     </Pressable>
                   </View>
                 </View>
+
+                <Pressable onPress={() => void handleShare()} style={styles.shareBtn}>
+                  <Ionicons color={fecaTheme.colors.onPrimary} name="share-outline" size={18} />
+                  <Text style={styles.shareText}>Compartir invitación</Text>
+                </Pressable>
               </>
             ) : (
               <Text style={styles.subtitle}>
@@ -194,5 +212,20 @@ const styles = StyleSheet.create({
     ...fecaTheme.typography.label,
     color: fecaTheme.colors.onSurface,
     fontSize: 11,
+  },
+  shareBtn: {
+    alignItems: "center",
+    backgroundColor: fecaTheme.colors.primary,
+    borderRadius: fecaTheme.radii.pill,
+    flexDirection: "row",
+    gap: fecaTheme.spacing.sm,
+    justifyContent: "center",
+    minHeight: 48,
+    paddingHorizontal: fecaTheme.spacing.lg,
+  },
+  shareText: {
+    ...fecaTheme.typography.bodyStrong,
+    color: fecaTheme.colors.onPrimary,
+    fontSize: 14,
   },
 });

@@ -100,14 +100,30 @@ export type WebGroupEvent = {
   date: string;
   status: "proposed" | "confirmed" | "completed" | string;
   myRsvp?: "going" | "maybe" | "declined" | "none" | null;
+  allowsRsvp?: boolean | null;
+  allowsConfirm?: boolean | null;
+  allowsCounterProposals?: boolean | null;
+};
+
+export type WebGroupMember = {
+  user?: WebUserSummary;
+  accepted?: boolean;
+  role?: "owner" | "admin" | "member" | string | null;
+  status?: "invited" | "active" | "declined" | "left" | string | null;
 };
 
 export type WebGroup = {
   id: string;
   name: string;
+  inviteCode?: string | null;
   createdBy?: WebUserSummary;
-  members?: Array<{ user?: WebUserSummary; accepted?: boolean; status?: string | null }>;
+  members?: WebGroupMember[];
   events?: WebGroupEvent[];
+  visibility?: "private" | "public_followers" | string | null;
+  placeProposalPolicy?: "all_members" | "owner_only" | string | null;
+  memberProposalInteraction?: "collaborative" | "announcement_locked" | string | null;
+  viewerMembership?: "active" | "invited" | "none" | string | null;
+  memberCount?: number | null;
 };
 
 export type WebFriendPlan = {
@@ -251,6 +267,121 @@ export async function fetchWebGroups(accessToken: string) {
     "/v1/me/groups",
   );
   return payload.groups ?? [];
+}
+
+export async function fetchWebGroup(accessToken: string, groupId: string) {
+  const payload = await authorizedJsonRequest<{ group?: WebGroup }>(
+    accessToken,
+    `/v1/groups/${encodeURIComponent(groupId)}`,
+  );
+  if (!payload.group) throw new Error("No pudimos abrir este plan.");
+  return payload.group;
+}
+
+export async function createWebGroup(accessToken: string, name: string) {
+  const payload = await authorizedJsonRequest<{ group?: WebGroup }>(
+    accessToken,
+    "/v1/groups",
+    {
+      body: JSON.stringify({ memberIds: [], name }),
+      headers: { "Content-Type": "application/json" },
+      method: "POST",
+    },
+  );
+  if (!payload.group) throw new Error("No pudimos crear el plan.");
+  return payload.group;
+}
+
+export async function joinWebGroupByCode(accessToken: string, code: string) {
+  const payload = await authorizedJsonRequest<{ group?: WebGroup }>(
+    accessToken,
+    "/v1/groups/join",
+    {
+      body: JSON.stringify({ code }),
+      headers: { "Content-Type": "application/json" },
+      method: "POST",
+    },
+  );
+  if (!payload.group) throw new Error("No pudimos aceptar la invitación.");
+  return payload.group;
+}
+
+export async function fetchWebGroupInvite(code: string) {
+  const response = await fetch(
+    `${API_BASE_URL}/v1/group-invites/${encodeURIComponent(code)}`,
+  );
+  if (!response.ok) throw new Error(await readError(response));
+  const payload = (await response.json()) as { group?: WebGroup };
+  if (!payload.group) throw new Error("La invitación ya no está disponible.");
+  return payload.group;
+}
+
+export async function updateWebGroup(
+  accessToken: string,
+  groupId: string,
+  input: {
+    name?: string;
+    visibility?: "private" | "public_followers";
+    placeProposalPolicy?: "all_members" | "owner_only";
+    memberProposalInteraction?: "collaborative" | "announcement_locked";
+  },
+) {
+  const payload = await authorizedJsonRequest<{ group?: WebGroup }>(
+    accessToken,
+    `/v1/groups/${encodeURIComponent(groupId)}`,
+    {
+      body: JSON.stringify(input),
+      headers: { "Content-Type": "application/json" },
+      method: "PATCH",
+    },
+  );
+  if (!payload.group) throw new Error("No pudimos guardar los cambios.");
+  return payload.group;
+}
+
+export async function addWebGroupEvent(
+  accessToken: string,
+  groupId: string,
+  input: { googlePlaceId: string; date: string },
+) {
+  const payload = await authorizedJsonRequest<{ event?: WebGroupEvent }>(
+    accessToken,
+    `/v1/groups/${encodeURIComponent(groupId)}/events`,
+    {
+      body: JSON.stringify(input),
+      headers: { "Content-Type": "application/json" },
+      method: "POST",
+    },
+  );
+  if (!payload.event) throw new Error("No pudimos sumar la salida.");
+  return payload.event;
+}
+
+export async function setWebGroupEventRsvp(
+  accessToken: string,
+  groupId: string,
+  eventId: string,
+  rsvp: "going" | "maybe" | "declined" | "none",
+) {
+  const payload = await authorizedJsonRequest<{ group?: WebGroup }>(
+    accessToken,
+    `/v1/groups/${encodeURIComponent(groupId)}/events/${encodeURIComponent(eventId)}/rsvp`,
+    {
+      body: JSON.stringify({ rsvp }),
+      headers: { "Content-Type": "application/json" },
+      method: "POST",
+    },
+  );
+  if (!payload.group) throw new Error("No pudimos actualizar tu respuesta.");
+  return payload.group;
+}
+
+export async function leaveWebGroup(accessToken: string, groupId: string) {
+  await authorizedJsonRequest<{ group?: WebGroup }>(
+    accessToken,
+    `/v1/groups/${encodeURIComponent(groupId)}/leave`,
+    { method: "POST" },
+  );
 }
 
 export async function fetchWebFriendPlans(accessToken: string, limit = 20) {
