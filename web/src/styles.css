@@ -168,6 +168,11 @@ a { color: inherit; }
 .back-link { color: var(--muted); display: block; font-size: 0.72rem; margin-bottom: clamp(3.5rem, 8vw, 7rem); }
 .auth-form-content h1, .gate-card h1 { font-family: var(--serif); font-size: clamp(3.1rem, 5vw, 5.3rem); font-weight: 600; letter-spacing: -0.075em; line-height: 0.88; margin: 0; max-width: 9ch; }
 .auth-description, .gate-description { color: var(--muted); font-size: 0.95rem; line-height: 1.7; margin: 1.5rem 0 2.2rem; max-width: 25rem; }
+.google-button-slot { align-items: center; display: flex; min-height: 3.7rem; overflow: hidden; position: relative; width: 100%; }
+.google-button-slot > div { min-height: 3.7rem; width: 100%; }
+.google-button-slot iframe { max-width: 100%; }
+.google-button-slot-disabled { opacity: 0.64; pointer-events: none; }
+.google-button-loading { align-items: center; background: var(--white); border: 1px solid var(--ghost); border-radius: 999px; color: var(--muted); display: flex; font-size: 0.82rem; font-weight: 700; justify-content: center; min-height: 3.7rem; padding: 0.75rem 1.5rem; width: 100%; }
 .google-button { align-items: center; background: var(--white); border: 0; border-radius: 999px; box-shadow: 0 10px 30px rgba(50, 51, 48, 0.1); color: var(--ink); display: flex; font-size: 0.82rem; font-weight: 700; gap: 0.85rem; justify-content: center; min-height: 3.7rem; padding: 0.75rem 1.5rem; transition: box-shadow 180ms ease, transform 180ms ease; width: 100%; }
 .google-button:hover { box-shadow: 0 16px 36px rgba(50, 51, 48, 0.16); transform: translateY(-2px); }
 .google-button:disabled { cursor: wait; opacity: 0.64; transform: none; }

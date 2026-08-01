@@ -1,4 +1,11 @@
-import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 
 import {
   fetchNearby,
@@ -10,11 +17,6 @@ import {
 } from "./api";
 import { AuthProvider, useAuth } from "./auth";
 
-type GooglePromptNotification = {
-  isNotDisplayed?: () => boolean;
-  isSkippedMoment?: () => boolean;
-};
-
 type GoogleIdentity = {
   accounts: {
     id: {
@@ -24,7 +26,18 @@ type GoogleIdentity = {
         client_id: string;
         context?: "signin" | "signup" | "use";
       }) => void;
-      prompt: (callback?: (notification: GooglePromptNotification) => void) => void;
+      renderButton: (
+        parent: HTMLElement,
+        options: {
+          logo_alignment?: "left" | "center";
+          shape?: "pill" | "rectangular" | "circle" | "square";
+          size?: "large" | "medium" | "small";
+          text?: "signin_with" | "signup_with" | "continue_with" | "signin";
+          theme?: "outline" | "filled_blue" | "filled_black";
+          type?: "standard" | "icon";
+          width?: number;
+        },
+      ) => void;
     };
   };
 };
@@ -293,7 +306,15 @@ function GoogleButton({
   disabled: boolean;
   onError: (message: string) => void;
 }) {
+  const buttonContainerRef = useRef<HTMLDivElement>(null);
+  const onTokenRef = useRef(onToken);
+  const onErrorRef = useRef(onError);
   const [ready, setReady] = useState(Boolean(window.google));
+
+  useEffect(() => {
+    onTokenRef.current = onToken;
+    onErrorRef.current = onError;
+  }, [onError, onToken]);
 
   useEffect(() => {
     if (window.google) {
@@ -311,55 +332,58 @@ function GoogleButton({
     script.dataset.googleIdentity = "true";
     script.src = "https://accounts.google.com/gsi/client";
     script.addEventListener("load", () => setReady(true), { once: true });
-    script.addEventListener("error", () => onError("No pudimos cargar el acceso con Google."), { once: true });
+    script.addEventListener(
+      "error",
+      () => onErrorRef.current("No pudimos cargar el acceso con Google."),
+      { once: true },
+    );
     document.head.appendChild(script);
-  }, [onError]);
+  }, []);
 
-  const handleClick = () => {
-    if (!GOOGLE_CLIENT_ID) {
-      onError("El acceso con Google todavía no está configurado para este entorno.");
-      return;
-    }
-    if (!ready || !window.google) {
-      onError("Estamos preparando el acceso con Google. Inténtalo de nuevo en un momento.");
+  useEffect(() => {
+    const container = buttonContainerRef.current;
+    if (!ready || !GOOGLE_CLIENT_ID || !window.google || !container) {
       return;
     }
 
-    let settled = false;
-    const timeout = window.setTimeout(() => {
-      if (!settled) {
-        settled = true;
-        onError("Google no abrió la ventana de acceso. Inténtalo otra vez.");
-      }
-    }, 20_000);
-
+    container.replaceChildren();
     window.google.accounts.id.initialize({
       auto_select: false,
       callback: (response) => {
-        if (settled) return;
-        settled = true;
-        window.clearTimeout(timeout);
-        void onToken(response.credential);
+        if (!response.credential) {
+          onErrorRef.current("Google no devolvió una credencial válida.");
+          return;
+        }
+        track("google_auth_start");
+        void onTokenRef.current(response.credential);
       },
       client_id: GOOGLE_CLIENT_ID,
       context: "signin",
     });
-    track("google_auth_start");
-    window.google.accounts.id.prompt((notification) => {
-      if (settled) return;
-      if (notification.isNotDisplayed?.() || notification.isSkippedMoment?.()) {
-        settled = true;
-        window.clearTimeout(timeout);
-        onError("Google no pudo mostrar el acceso. Revisa el bloqueador de ventanas e inténtalo otra vez.");
-      }
+    window.google.accounts.id.renderButton(container, {
+      logo_alignment: "left",
+      shape: "pill",
+      size: "large",
+      text: "continue_with",
+      theme: "outline",
+      type: "standard",
+      width: 360,
     });
-  };
+  }, [ready]);
 
   return (
-    <button className="google-button" disabled={disabled} onClick={handleClick} type="button">
-      <span className="google-mark" aria-hidden="true">G</span>
-      <span>{disabled ? "Conectando…" : "Continuar con Google"}</span>
-    </button>
+    <div
+      aria-busy={disabled}
+      className={`google-button-slot${disabled ? " google-button-slot-disabled" : ""}`}
+      ref={buttonContainerRef}
+    >
+      {!ready && <span className="google-button-loading">Cargando acceso con Google…</span>}
+      {!GOOGLE_CLIENT_ID && (
+        <span className="google-button-loading">
+          El acceso con Google todavía no está configurado.
+        </span>
+      )}
+    </div>
   );
 }
 
