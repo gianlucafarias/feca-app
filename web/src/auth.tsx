@@ -13,6 +13,7 @@ import {
   authorizedRequest,
   logoutWebSession,
   refreshWebSession,
+  setActiveWebSession,
   signInWithGoogleIdToken,
   updateProfile,
   type FecaUser,
@@ -47,6 +48,7 @@ function mergeUserPayload(payload: FecaUser | Record<string, unknown>, current: 
     ...(typeof raw.email === "string" ? { email: raw.email } : {}),
     ...(typeof raw.displayName === "string" ? { displayName: raw.displayName } : {}),
     ...(typeof raw.username === "string" ? { username: raw.username } : {}),
+    ...(raw.bio === null || typeof raw.bio === "string" ? { bio: raw.bio as string | null } : {}),
     ...(typeof raw.avatarUrl === "string" ? { avatarUrl: raw.avatarUrl } : {}),
     ...(typeof raw.city === "string" ? { city: raw.city } : {}),
     ...(typeof raw.cityGooglePlaceId === "string"
@@ -54,6 +56,14 @@ function mergeUserPayload(payload: FecaUser | Record<string, unknown>, current: 
       : {}),
     ...(typeof raw.lat === "number" ? { lat: raw.lat } : {}),
     ...(typeof raw.lng === "number" ? { lng: raw.lng } : {}),
+    ...(typeof raw.followersCount === "number" ? { followersCount: raw.followersCount } : {}),
+    ...(typeof raw.followingCount === "number" ? { followingCount: raw.followingCount } : {}),
+    ...(typeof raw.savedCount === "number" ? { savedCount: raw.savedCount } : {}),
+    ...(typeof raw.visitCount === "number" ? { visitCount: raw.visitCount } : {}),
+    ...(typeof raw.pushEnabled === "boolean" ? { pushEnabled: raw.pushEnabled } : {}),
+    ...(raw.groupInvitePolicy === "everyone" || raw.groupInvitePolicy === "from_following_only"
+      ? { groupInvitePolicy: raw.groupInvitePolicy }
+      : {}),
   };
 }
 
@@ -66,8 +76,20 @@ export function AuthProvider({ children }: PropsWithChildren) {
 
   const applySession = useCallback((next: WebSession | null) => {
     sessionRef.current = next;
+    setActiveWebSession(next);
     setSession(next);
   }, []);
+
+  useEffect(() => {
+    const handleRefreshedSession = (event: Event) => {
+      const next = (event as CustomEvent<WebSession>).detail;
+      if (next?.accessToken) {
+        applySession(next);
+      }
+    };
+    window.addEventListener("feca:web-session-refreshed", handleRefreshedSession);
+    return () => window.removeEventListener("feca:web-session-refreshed", handleRefreshedSession);
+  }, [applySession]);
 
   useEffect(() => {
     if (import.meta.env.DEV) {
