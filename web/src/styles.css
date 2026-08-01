@@ -175,6 +175,7 @@ a { color: inherit; }
 .error-message { background: #f8e8e5; border-radius: 16px; color: #8a2f28; font-size: 0.78rem; line-height: 1.55; margin: 1rem 0 0; padding: 0.85rem 1rem; }
 .legal-copy { color: var(--muted); font-size: 0.68rem; line-height: 1.65; margin: 1rem 0 0; }
 .legal-copy a { color: var(--ink); font-weight: 700; }
+.legal-link-muted { color: var(--muted); text-decoration: underline; text-decoration-style: dotted; }
 .auth-divider { align-items: center; color: var(--muted); display: flex; gap: 1rem; margin: 2.7rem 0 1rem; }
 .auth-divider::before, .auth-divider::after { background: var(--ghost); content: ""; height: 1px; flex: 1; }
 .auth-divider span { font-family: var(--serif); font-size: 1.1rem; }

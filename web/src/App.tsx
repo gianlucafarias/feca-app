@@ -181,6 +181,13 @@ function AppLink({
   );
 }
 
+function LegalLink({ href, label }: { href: string; label: string }) {
+  if (href === "#") {
+    return <span className="legal-link-muted" title="Este documento se habilitará antes del lanzamiento público">{label}</span>;
+  }
+  return <a href={href}>{label}</a>;
+}
+
 function LandingHeader() {
   return (
     <header className="landing-header">
@@ -404,7 +411,7 @@ function AuthPage({ mode }: { mode: "register" | "login" }) {
           />
           {(localError || error) && <p aria-live="polite" className="error-message">{localError || error}</p>}
           <p className="legal-copy">
-            Al continuar, aceptas nuestros <a href={TERMS_URL}>Términos y condiciones</a> y la <a href={PRIVACY_URL}>Política de privacidad</a>.
+            Al continuar, aceptas nuestros <LegalLink href={TERMS_URL} label="Términos y condiciones" /> y la <LegalLink href={PRIVACY_URL} label="Política de privacidad" />.
           </p>
           <div className="auth-divider"><span>o</span></div>
           <p className="auth-app-note">¿Ya usás FECA en tu iPhone?</p>
@@ -694,7 +701,7 @@ function PlaceDetailPage({ id }: { id: string }) {
 }
 
 function Footer() {
-  return <footer className="site-footer"><Brand /><p>Tu diario de lugares.</p><div><a href={TERMS_URL}>Términos</a><a href={PRIVACY_URL}>Privacidad</a></div></footer>;
+  return <footer className="site-footer"><Brand /><p>Tu diario de lugares.</p><div><LegalLink href={TERMS_URL} label="Términos" /><LegalLink href={PRIVACY_URL} label="Privacidad" /></div></footer>;
 }
 
 function AppRouter() {
