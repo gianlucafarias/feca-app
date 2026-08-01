@@ -25,7 +25,7 @@ jobs:
       VITE_PRIVACY_URL: ${{ vars.VITE_PRIVACY_URL }}
       VITE_IOS_APP_STORE_URL: ${{ vars.VITE_IOS_APP_STORE_URL }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
@@ -45,7 +45,7 @@ jobs:
       group: feca-web-production
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
