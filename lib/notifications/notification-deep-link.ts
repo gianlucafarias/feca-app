@@ -1,6 +1,6 @@
 const STATIC_NOTIFICATION_ROUTES = new Set(["/notifications"]);
 const ENTITY_ROUTE_PATTERN =
-  /^\/(?:diary|group|place|user)\/[^/?#\\\s]+$/;
+  /^\/(?:diary|place|user)\/[^/?#\\\s]+$|^\/group\/[^/?#\\\s]+(?:\/chat)?$/;
 
 export function normalizeNotificationDeepLink(
   deepLink?: string | null,

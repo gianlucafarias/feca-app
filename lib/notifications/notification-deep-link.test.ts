@@ -19,6 +19,9 @@ describe("normalizeNotificationDeepLink", () => {
     expect(normalizeNotificationDeepLink("/diary/entry%201")).toBe(
       "/diary/entry%201",
     );
+    expect(normalizeNotificationDeepLink("/group/plan123/chat")).toBe(
+      "/group/plan123/chat",
+    );
   });
 
   it("rejects external, protocol-relative, malformed, and unknown routes", () => {

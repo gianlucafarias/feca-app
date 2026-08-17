@@ -83,6 +83,11 @@ export function normalizeApiPlaceSummary(raw: unknown): ApiPlaceSummary {
     name: pickStr(o, "name") ?? "",
     address: pickStr(o, "address") ?? "",
     photoUrl: (o.photoUrl ?? o.photo_url ?? null) as string | null,
+    lat: pickNum(o, "lat", "latitude") ?? null,
+    lng: pickNum(o, "lng", "longitude") ?? null,
+    areaLabel: (o.areaLabel ?? o.area_label ?? o.neighborhood ?? null) as
+      | string
+      | null,
   };
 }
 

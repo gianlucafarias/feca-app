@@ -14,6 +14,9 @@ export type ApiPlaceSummary = {
   name: string;
   address: string;
   photoUrl?: string | null;
+  lat?: number | null;
+  lng?: number | null;
+  areaLabel?: string | null;
 };
 
 export type ApiStoredPlace = {
@@ -310,6 +313,81 @@ export type ApiGroup = {
   viewerMembership?: ApiGroupViewerMembership | null;
   /** En vista pública con `members` vacío, total de miembros activos. */
   memberCount?: number | null;
+};
+
+/** Contrato móvil de descubrimiento de planes en `/v1/plans`. */
+export type ApiPlanVisibility = "public" | "private";
+
+export type ApiPlanJoinPolicy = "open" | "request_approval" | "invite_only";
+
+export type ApiPlanDiscoveryWindow = "now" | "today" | "week";
+
+export type ApiPlanParticipation =
+  | "none"
+  | "requested"
+  | "approved"
+  | "rejected"
+  | "left";
+
+export type ApiPlanMember = {
+  user: ApiUserPublic;
+  status?: "active" | "pending" | "invited" | "declined" | "left" | null;
+  role?: ApiGroupMemberRole | null;
+};
+
+export type ApiPlan = {
+  id: string;
+  name: string;
+  description?: string | null;
+  visibility: ApiPlanVisibility;
+  joinPolicy: ApiPlanJoinPolicy;
+  nextEvent?: {
+    date: string;
+    status: ApiGroupEventStatus;
+    place: {
+      id: string;
+      name: string;
+      photoUrl?: string | null;
+      areaLabel?: string | null;
+      mapLat?: number | null;
+      mapLng?: number | null;
+      address?: string | null;
+    };
+  } | null;
+  memberPreview?: ApiPlanMember[];
+  memberCount?: number | null;
+  participationState: ApiPlanParticipation;
+  isOwner?: boolean;
+  isAdmin?: boolean;
+  friendParticipant?: ApiUserPublic | null;
+  followContext?: string | null;
+};
+
+export type ApiPlansDiscoveryResponse = {
+  plans: ApiPlan[];
+  nextCursor?: string | null;
+  total?: number;
+};
+
+export type ApiPlanRequest = {
+  id: string;
+  planId: string;
+  user: ApiUserPublic;
+  status: "pending" | "approved" | "rejected" | "cancelled";
+  createdAt?: string | null;
+};
+
+export type ApiPlanChatMessage = {
+  id: string;
+  planId: string;
+  author: ApiUserPublic;
+  body: string;
+  createdAt: string;
+};
+
+export type ApiPlanChatPage = {
+  messages: ApiPlanChatMessage[];
+  nextCursor?: string | null;
 };
 
 /** Visibilidad de guía (listas curadas / compartibles). */

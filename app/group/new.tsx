@@ -15,6 +15,7 @@ import {
 } from "react-native";
 
 import { FriendRow } from "@/components/cards/friend-row";
+import { ProposePlaceSheet } from "@/components/groups/propose-place-sheet";
 import { FormField } from "@/components/ui/form-field";
 import { GradientButton } from "@/components/ui/gradient-button";
 import { PageBackground } from "@/components/ui/page-background";
@@ -22,6 +23,7 @@ import { TextLinkButton } from "@/components/ui/text-link-button";
 import { useKeyboardBottomInset } from "@/hooks/use-keyboard-bottom-inset";
 import { fetchMyFriends } from "@/lib/api/friends";
 import { createGroup, joinGroupByCode } from "@/lib/api/groups";
+import { createPlan } from "@/lib/api/plans";
 import { mapApiUserPublicToUser } from "@/lib/feca/map-api-user";
 import { filterUsersBySearchQuery } from "@/lib/feca/user-search-query";
 import { useAuth } from "@/providers/auth-provider";
@@ -29,7 +31,7 @@ import { fecaTheme } from "@/theme/feca";
 import type {
   GroupVisibility,
   MemberProposalInteraction,
-  PlaceProposalPolicy,
+  Place,
   User,
 } from "@/types/feca";
 
@@ -47,9 +49,12 @@ export default function NewGroupScreen() {
   const [joinBusy, setJoinBusy] = useState(false);
   const [createBusy, setCreateBusy] = useState(false);
   const [planVisibility, setPlanVisibility] =
-    useState<GroupVisibility>("private");
-  const [planProposalPolicy, setPlanProposalPolicy] =
-    useState<PlaceProposalPolicy>("all_members");
+    useState<GroupVisibility>("public_followers");
+  const [joinPolicy, setJoinPolicy] = useState<"open" | "request_approval" | "invite_only">("open");
+  const [selectedPlace, setSelectedPlace] = useState<Place | null>(null);
+  const [selectedDate, setSelectedDate] = useState<string | null>(null);
+  const [description, setDescription] = useState("");
+  const [placePickerVisible, setPlacePickerVisible] = useState(false);
   const [planMemberInteraction, setPlanMemberInteraction] =
     useState<MemberProposalInteraction>("collaborative");
   const keyboardInset = useKeyboardBottomInset();
@@ -134,14 +139,33 @@ export default function NewGroupScreen() {
     void (async () => {
       setCreateBusy(true);
       try {
-        await createGroup(accessToken, {
-          name: groupName,
-          memberIds: selectedMemberIds,
-          visibility: planVisibility,
-          placeProposalPolicy: planProposalPolicy,
-          memberProposalInteraction: planMemberInteraction,
-        });
-        goToStep("success");
+        if (planVisibility === "public_followers") {
+          if (!selectedPlace || !selectedDate) return;
+          const created = await createPlan(accessToken, {
+            title: groupName.trim(),
+            ...(selectedPlace.id !== selectedPlace.googlePlaceId
+              ? { placeId: selectedPlace.id }
+              : {}),
+            ...(selectedPlace.googlePlaceId
+              ? { googlePlaceId: selectedPlace.googlePlaceId }
+              : {}),
+            dateTime: selectedDate,
+            visibility: "public",
+            joinPolicy,
+            ...(description.trim() ? { description: description.trim() } : {}),
+            ...(selectedMemberIds.length > 0 ? { inviteUserIds: selectedMemberIds } : {}),
+          });
+          router.replace(`/group/${created.id}`);
+        } else {
+          await createGroup(accessToken, {
+            name: groupName,
+            memberIds: selectedMemberIds,
+            visibility: "private",
+            placeProposalPolicy: "all_members",
+            memberProposalInteraction: planMemberInteraction,
+          });
+          goToStep("success");
+        }
       } catch {
         return;
       } finally {
@@ -212,28 +236,27 @@ export default function NewGroupScreen() {
               returnKeyType="next"
               value={groupName}
             />
+            <Pressable onPress={() => setPlacePickerVisible(true)} style={styles.placePicker}>
+              <Ionicons color={fecaTheme.colors.primary} name={selectedPlace ? "checkmark-circle" : "location-outline"} size={20} />
+              <View style={styles.placePickerCopy}>
+                <Text style={styles.placePickerTitle}>{selectedPlace ? selectedPlace.name : "Elegir lugar y fecha"}</Text>
+                <Text style={styles.placePickerMeta}>{selectedDate ? selectedDate : "Necesario para un plan público"}</Text>
+              </View>
+              <Ionicons color={fecaTheme.colors.muted} name="chevron-forward" size={18} />
+            </Pressable>
+            <FormField
+              label="Descripción (opcional)"
+              multiline
+              onChangeText={setDescription}
+              placeholder="¿Qué te gustaría hacer?"
+              value={description}
+            />
             <Text style={styles.planSettingsTitle}>Visibilidad</Text>
             <Text style={styles.planSettingsHint}>
               Público: tus seguidores pueden ver el plan. Privado: solo quienes
               invitas o quien tenga el código.
             </Text>
             <View style={styles.planChipRow}>
-              <Pressable
-                onPress={() => setPlanVisibility("private")}
-                style={[
-                  styles.planChip,
-                  planVisibility === "private" && styles.planChipActive,
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.planChipText,
-                    planVisibility === "private" && styles.planChipTextActive,
-                  ]}
-                >
-                  Privado
-                </Text>
-              </Pressable>
               <Pressable
                 onPress={() => setPlanVisibility("public_followers")}
                 style={[
@@ -244,49 +267,63 @@ export default function NewGroupScreen() {
                 <Text
                   style={[
                     styles.planChipText,
-                    planVisibility === "public_followers" &&
+                    planVisibility === "public_followers" && styles.planChipTextActive,
+                  ]}
+                >
+                  Público
+                </Text>
+              </Pressable>
+              <Pressable
+                onPress={() => setPlanVisibility("private")}
+                style={[
+                  styles.planChip,
+                  planVisibility === "private" && styles.planChipActive,
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.planChipText,
+                    planVisibility === "private" &&
                       styles.planChipTextActive,
                   ]}
                 >
-                  Público (seguidores)
+                  Privado e invitación
                 </Text>
               </Pressable>
             </View>
 
-            <Text style={styles.planSettingsTitle}>Quién puede proponer salidas</Text>
+            <Text style={styles.planSettingsTitle}>Quién puede unirse</Text>
             <View style={styles.planChipRow}>
               <Pressable
-                onPress={() => setPlanProposalPolicy("all_members")}
+                onPress={() => setJoinPolicy("open")}
                 style={[
                   styles.planChip,
-                  planProposalPolicy === "all_members" && styles.planChipActive,
+                  joinPolicy === "open" && styles.planChipActive,
                 ]}
               >
                 <Text
                   style={[
                     styles.planChipText,
-                    planProposalPolicy === "all_members" &&
-                      styles.planChipTextActive,
+                    joinPolicy === "open" && styles.planChipTextActive,
                   ]}
                 >
-                  Todos los miembros
+                  Abierto
                 </Text>
               </Pressable>
               <Pressable
-                onPress={() => setPlanProposalPolicy("owner_only")}
+                onPress={() => setJoinPolicy("request_approval")}
                 style={[
                   styles.planChip,
-                  planProposalPolicy === "owner_only" && styles.planChipActive,
+                  joinPolicy === "request_approval" && styles.planChipActive,
                 ]}
               >
                 <Text
                   style={[
                     styles.planChipText,
-                    planProposalPolicy === "owner_only" &&
-                      styles.planChipTextActive,
+                    joinPolicy === "request_approval" && styles.planChipTextActive,
                   ]}
                 >
-                  Solo yo
+                  Solicitar
                 </Text>
               </Pressable>
             </View>
@@ -341,7 +378,7 @@ export default function NewGroupScreen() {
               <Text style={styles.joinLinkText}>Tengo un código de invitación</Text>
             </Pressable>
             <GradientButton
-              disabled={!groupName.trim()}
+              disabled={!groupName.trim() || (planVisibility === "public_followers" && (!selectedPlace || !selectedDate))}
               label="Siguiente"
               onPress={() => goToStep("members")}
             />
@@ -471,6 +508,21 @@ export default function NewGroupScreen() {
             </View>
           </Pressable>
         ) : null}
+        <ProposePlaceSheet
+          accessToken={accessToken}
+          cityGooglePlaceId={session?.user.cityGooglePlaceId}
+          onClose={() => setPlacePickerVisible(false)}
+          onConfirm={(place, date) => {
+            setSelectedPlace(place);
+            setSelectedDate(date);
+            setPlacePickerVisible(false);
+          }}
+          recentPlaces={[]}
+          savedPlaces={[]}
+          userLat={session?.user.lat}
+          userLng={session?.user.lng}
+          visible={placePickerVisible}
+        />
       </View>
     </PageBackground>
   );
@@ -513,6 +565,19 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     marginBottom: fecaTheme.spacing.lg,
   },
+  placePicker: {
+    alignItems: "center",
+    backgroundColor: fecaTheme.surfaces.low,
+    borderRadius: fecaTheme.radii.sm,
+    flexDirection: "row",
+    gap: fecaTheme.spacing.sm,
+    marginTop: fecaTheme.spacing.md,
+    paddingHorizontal: fecaTheme.spacing.md,
+    paddingVertical: fecaTheme.spacing.sm,
+  },
+  placePickerCopy: { flex: 1, gap: 2 },
+  placePickerTitle: { ...fecaTheme.typography.bodyStrong, color: fecaTheme.colors.onSurface, fontSize: 14 },
+  placePickerMeta: { ...fecaTheme.typography.meta, color: fecaTheme.colors.muted, fontSize: 12 },
   planSettingsTitle: {
     ...fecaTheme.typography.bodyStrong,
     color: fecaTheme.colors.onSurface,

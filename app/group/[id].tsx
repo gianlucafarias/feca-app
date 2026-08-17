@@ -12,6 +12,7 @@ import {
 } from "react-native";
 
 import { EditPlanSheet, type EditPlanValues } from "@/components/groups/edit-plan-sheet";
+import { PlanDetail } from "@/components/plans/plan-detail";
 import { GroupEventsSection } from "@/components/groups/group-events-section";
 import { GroupMembersSection } from "@/components/groups/group-members-section";
 import { GroupPlanSummary } from "@/components/groups/group-plan-summary";
@@ -31,12 +32,14 @@ import {
   setGroupEventRsvp,
   updateGroup,
 } from "@/lib/api/groups";
+import { fetchPlan } from "@/lib/api/plans";
 import { fetchMySavedPlaces } from "@/lib/api/saved";
 import { fetchMyVisits } from "@/lib/api/visits";
 import {
   mapApiGroupToFecaGroup,
   mapApiSavedRowToSavedPlace,
 } from "@/lib/feca/map-api-social";
+import { mapApiPlanToFecaPlan } from "@/lib/plans/normalize";
 import { mapApiVisitToVisit } from "@/lib/visits/map-api-visit";
 import { useAuth } from "@/providers/auth-provider";
 import { fecaTheme } from "@/theme/feca";
@@ -54,6 +57,7 @@ export default function GroupDetailScreen() {
   const { session } = useAuth();
   const accessToken = session?.accessToken;
   const [apiGroup, setApiGroup] = useState<FecaGroup | null>(null);
+  const [publicPlan, setPublicPlan] = useState<ReturnType<typeof mapApiPlanToFecaPlan> | null>(null);
   const [groupLoading, setGroupLoading] = useState(false);
   const [apiVisits, setApiVisits] = useState<Visit[] | null>(null);
   const [apiSaved, setApiSaved] = useState<SavedPlace[] | null>(null);
@@ -104,9 +108,15 @@ export default function GroupDetailScreen() {
       return;
     }
     setGroupLoading(true);
-    void fetchGroup(id, accessToken)
-      .then((g) => setApiGroup(mapApiGroupToFecaGroup(g)))
-      .catch(() => setApiGroup(null))
+    setPublicPlan(null);
+    void fetchPlan(id, accessToken)
+      .then((plan) => {
+        setPublicPlan(mapApiPlanToFecaPlan(plan));
+        setApiGroup(null);
+      })
+      .catch(() => fetchGroup(id, accessToken)
+        .then((g) => setApiGroup(mapApiGroupToFecaGroup(g)))
+        .catch(() => setApiGroup(null)))
       .finally(() => setGroupLoading(false));
   }, [accessToken, id]);
 
@@ -293,6 +303,10 @@ export default function GroupDetailScreen() {
         </View>
       </PageBackground>
     );
+  }
+
+  if (publicPlan) {
+    return <PlanDetail accessToken={accessToken} plan={publicPlan} />;
   }
 
   if (!group) {

@@ -21,15 +21,16 @@ export default function TabsLayout() {
 
   return (
     <Tabs
+      initialRouteName="plans"
       screenOptions={{
         headerShown: false,
         sceneStyle: { backgroundColor: fecaTheme.colors.background },
       }}
       tabBar={(props) => <FloatingTabBar {...props} />}
     >
+      <Tabs.Screen name="plans" options={{ title: "Planes" }} />
       <Tabs.Screen name="index" options={{ title: "Inicio" }} />
       <Tabs.Screen name="explore" options={{ title: "Explorar" }} />
-      <Tabs.Screen name="plans" options={{ title: "Planes" }} />
       <Tabs.Screen name="profile" options={{ title: "Perfil" }} />
     </Tabs>
   );

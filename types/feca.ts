@@ -188,6 +188,58 @@ export type FecaGroup = {
   memberCount?: number;
 };
 
+export type PlanVisibility = "public" | "private";
+
+export type PlanJoinPolicy = "open" | "request_approval" | "invite_only";
+
+export type PlanParticipation =
+  | "none"
+  | "requested"
+  | "approved"
+  | "rejected"
+  | "left";
+
+export type FecaPlanMember = {
+  id: string;
+  displayName: string;
+  avatarUrl?: string | null;
+  status?: "active" | "pending" | "invited" | "declined" | "left";
+};
+
+export type FecaPlan = {
+  id: string;
+  title: string;
+  description?: string;
+  visibility: PlanVisibility;
+  joinPolicy: PlanJoinPolicy;
+  placeName: string;
+  placeAddress?: string;
+  placePhotoUrl?: string | null;
+  zone: string;
+  dateTime: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  memberCount: number;
+  members: FecaPlanMember[];
+  viewerParticipation: PlanParticipation;
+  isOwner: boolean;
+  isAdmin: boolean;
+  followContext?: string;
+  followedBy: FecaPlanMember[];
+  approvalRequired: boolean;
+};
+
+export type CreatePlanInput = {
+  title: string;
+  placeId?: string;
+  googlePlaceId?: string;
+  dateTime?: string;
+  visibility: PlanVisibility;
+  joinPolicy: PlanJoinPolicy;
+  description?: string;
+  inviteUserIds?: string[];
+};
+
 export type CreateGroupInput = {
   name: string;
   memberIds: string[];

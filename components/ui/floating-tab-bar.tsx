@@ -34,7 +34,7 @@ const routeConfig = {
 
 type RouteName = keyof typeof routeConfig;
 
-const routeOrder: RouteName[] = ["index", "explore", "plans", "profile"];
+const routeOrder: RouteName[] = ["plans", "index", "explore", "profile"];
 
 export function FloatingTabBar({
   state,

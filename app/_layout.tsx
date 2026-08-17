@@ -132,6 +132,10 @@ export default function RootLayout() {
                   options={{ animation: "slide_from_right" }}
                 />
                 <Stack.Screen
+                  name="group/[id]/chat"
+                  options={{ animation: "slide_from_right" }}
+                />
+                <Stack.Screen
                   name="group/new"
                   options={{
                     animation: "slide_from_bottom",
