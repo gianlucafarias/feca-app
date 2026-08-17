@@ -20,6 +20,7 @@ import {
   fetchPlanRequests,
   joinPlan,
   leavePlan,
+  cancelPlanJoinRequest,
   reportPlan,
   requestToJoinPlan,
   resolvePlanRequest,
@@ -75,6 +76,13 @@ export function PlanDetail({ plan: initialPlan, accessToken }: PlanDetailProps) 
     ]);
   };
 
+  const handleCancelRequest = () => {
+    Alert.alert("Cancelar solicitud", "¿Quieres retirar tu solicitud para este plan?", [
+      { text: "Seguir esperando", style: "cancel" },
+      { text: "Cancelar solicitud", style: "destructive", onPress: () => { void (async () => { setBusy(true); try { await cancelPlanJoinRequest(plan.id, accessToken); await reload(); } catch (reason) { Alert.alert("No se pudo cancelar", reason instanceof Error ? reason.message : "Inténtalo de nuevo."); } finally { setBusy(false); } })(); } },
+    ]);
+  };
+
   const handleShare = async () => {
     await Share.share({ message: `${plan.title} · ${plan.placeName}\nhttps://feca.cc/group/${plan.id}` });
   };
@@ -105,16 +113,17 @@ export function PlanDetail({ plan: initialPlan, accessToken }: PlanDetailProps) 
         </View>
         <Text style={styles.title}>{plan.title}</Text>
         {plan.description ? <Text style={styles.description}>{plan.description}</Text> : null}
+        {plan.createdBy ? <Text style={styles.organizer}>Organiza {plan.createdBy.displayName}</Text> : null}
         <View style={styles.infoCard}>
           <InfoRow icon="location-outline" label={plan.placeName} value={plan.zone} />
           <InfoRow icon="calendar-outline" label={plan.dateTime ? formatDetailDate(plan.dateTime) : "Fecha por confirmar"} value={plan.approvalRequired ? "Plan con acceso controlado" : "Salida pública"} />
           <InfoRow icon="people-outline" label={`${plan.memberCount} ${plan.memberCount === 1 ? "persona" : "personas"}`} value="Participantes" />
         </View>
         {!canSeeAddress ? <View style={styles.redaction}><Ionicons color={fecaTheme.colors.primary} name="lock-closed-outline" size={18} /><Text style={styles.redactionText}>Únete al plan para ver la dirección exacta y abrir el chat.</Text></View> : <Text style={styles.address}>{plan.placeAddress || "La dirección se confirmará en el plan."}</Text>}
-        <View style={styles.memberSection}><Text style={styles.sectionTitle}>Quiénes van</Text><View style={styles.memberRow}>{plan.members.slice(0, 8).map((member, index) => <View key={member.id || `${member.displayName}-${index}`} style={styles.member}><AvatarBadge accent={index % 2 ? fecaTheme.colors.secondarySoft : fecaTheme.colors.primary} name={member.displayName} size={40} /><Text numberOfLines={1} style={styles.memberName}>{member.displayName}</Text></View>)}</View></View>
+        <View style={styles.memberSection}><Text style={styles.sectionTitle}>Quiénes van</Text><View style={styles.memberRow}>{plan.members.map((member, index) => <View key={member.id || `${member.displayName}-${index}`} style={styles.member}><AvatarBadge accent={index % 2 ? fecaTheme.colors.secondarySoft : fecaTheme.colors.primary} name={member.displayName} size={40} /><Text numberOfLines={1} style={styles.memberName}>{member.displayName}</Text></View>)}</View></View>
         {canChat ? <Pressable onPress={() => router.push(`/group/${plan.id}/chat`)} style={styles.secondaryButton}><Ionicons color={fecaTheme.colors.primary} name="chatbubble-ellipses-outline" size={19} /><Text style={styles.secondaryButtonText}>Abrir chat del plan</Text></Pressable> : null}
         {plan.isOwner || plan.isAdmin ? <Pressable onPress={() => void loadRequests()} style={styles.secondaryButton}><Ionicons color={fecaTheme.colors.primary} name="person-add-outline" size={19} /><Text style={styles.secondaryButtonText}>Revisar solicitudes</Text></Pressable> : null}
-        {cta.action === "open" ? (!plan.isOwner ? <Pressable disabled={busy} onPress={handleLeave} style={styles.outlineButton}><Text style={styles.outlineText}>Salir del plan</Text></Pressable> : null) : <Pressable disabled={busy || cta.disabled} onPress={() => void runAction(cta.action === "request" ? "request" : "join")} style={[styles.primaryButton, (busy || cta.disabled) && styles.disabledButton]}><Text style={styles.primaryText}>{busy ? "Guardando…" : cta.label}</Text></Pressable>}
+        {plan.viewerParticipation === "requested" ? <Pressable disabled={busy} onPress={handleCancelRequest} style={styles.outlineButton}><Text style={styles.outlineText}>Cancelar solicitud</Text></Pressable> : cta.action === "open" ? (!plan.isOwner ? <Pressable disabled={busy} onPress={handleLeave} style={styles.outlineButton}><Text style={styles.outlineText}>Salir del plan</Text></Pressable> : null) : <Pressable disabled={busy || cta.disabled} onPress={() => void runAction(cta.action === "request" ? "request" : "join")} style={[styles.primaryButton, (busy || cta.disabled) && styles.disabledButton]}><Text style={styles.primaryText}>{busy ? "Guardando…" : cta.label}</Text></Pressable>}
       </ScrollView>
       <RequestsSheet accessToken={accessToken} onClose={() => setRequestsVisible(false)} onResolved={() => { setRequestsVisible(false); void reload(); }} planId={plan.id} requests={requests} visible={requestsVisible} />
     </View>
@@ -127,8 +136,8 @@ function InfoRow({ icon, label, value }: { icon: keyof typeof Ionicons.glyphMap;
 
 function RequestsSheet({ accessToken, onClose, onResolved, planId, requests, visible }: { accessToken: string; onClose: () => void; onResolved: () => void; planId: string; requests: ApiPlanRequest[]; visible: boolean }) {
   const [busyId, setBusyId] = useState<string | null>(null);
-  const resolve = async (memberId: string, decision: "approve" | "reject") => { setBusyId(memberId); try { await resolvePlanRequest(planId, memberId, accessToken, decision); onResolved(); } catch (reason) { Alert.alert("Solicitud", reason instanceof Error ? reason.message : "No se pudo actualizar."); } finally { setBusyId(null); } };
-  return <Modal animationType="slide" onRequestClose={onClose} transparent visible={visible}><View style={styles.modalOverlay}><Pressable onPress={onClose} style={styles.modalBackdrop} /><View style={styles.sheet}><View style={styles.sheetHandle} /><Text style={styles.sheetTitle}>Solicitudes pendientes</Text><FlatList data={requests.filter((request) => request.status === "pending")} keyExtractor={(item) => item.id} ListEmptyComponent={<Text style={styles.emptyRequests}>No hay solicitudes pendientes.</Text>} renderItem={({ item }) => <View style={styles.requestRow}><AvatarBadge name={item.user.displayName} size={40} /><View style={styles.requestCopy}><Text style={styles.requestName}>{item.user.displayName}</Text><Text style={styles.requestMeta}>Quiere unirse a tu plan</Text></View><Pressable disabled={busyId === item.user.id} onPress={() => void resolve(item.user.id, "approve")} style={styles.approve}><Ionicons color={fecaTheme.colors.onPrimary} name="checkmark" size={18} /></Pressable><Pressable disabled={busyId === item.user.id} onPress={() => void resolve(item.user.id, "reject")} style={styles.reject}><Ionicons color={fecaTheme.colors.danger} name="close" size={18} /></Pressable></View>} /></View></View></Modal>;
+  const resolve = async (membershipId: string, decision: "approve" | "reject") => { setBusyId(membershipId); try { await resolvePlanRequest(planId, membershipId, accessToken, decision); onResolved(); } catch (reason) { Alert.alert("Solicitud", reason instanceof Error ? reason.message : "No se pudo actualizar."); } finally { setBusyId(null); } };
+  return <Modal animationType="slide" onRequestClose={onClose} transparent visible={visible}><View style={styles.modalOverlay}><Pressable onPress={onClose} style={styles.modalBackdrop} /><View style={styles.sheet}><View style={styles.sheetHandle} /><Text style={styles.sheetTitle}>Solicitudes pendientes</Text><FlatList data={requests.filter((request) => request.status === "pending")} keyExtractor={(item) => item.id} ListEmptyComponent={<Text style={styles.emptyRequests}>No hay solicitudes pendientes.</Text>} renderItem={({ item }) => <View style={styles.requestRow}><AvatarBadge name={item.user.displayName} size={40} /><View style={styles.requestCopy}><Text style={styles.requestName}>{item.user.displayName}</Text><Text style={styles.requestMeta}>Quiere unirse a tu plan</Text></View><Pressable disabled={busyId === item.id} onPress={() => void resolve(item.id, "approve")} style={styles.approve}><Ionicons color={fecaTheme.colors.onPrimary} name="checkmark" size={18} /></Pressable><Pressable disabled={busyId === item.id} onPress={() => void resolve(item.id, "reject")} style={styles.reject}><Ionicons color={fecaTheme.colors.danger} name="close" size={18} /></Pressable></View>} /></View></View></Modal>;
 }
 
 function formatDetailDate(value: string) { const date = new Date(value); return Number.isNaN(date.getTime()) ? value : new Intl.DateTimeFormat("es-ES", { weekday: "long", day: "numeric", month: "long", hour: "numeric", minute: "2-digit" }).format(date); }
@@ -145,6 +154,7 @@ const styles = StyleSheet.create({
   approvalText: { ...fecaTheme.typography.meta, color: fecaTheme.colors.onSurfaceVariant, fontSize: 12 },
   title: { ...fecaTheme.typography.display, color: fecaTheme.colors.onSurface, fontSize: 36, lineHeight: 40, marginTop: fecaTheme.spacing.md },
   description: { ...fecaTheme.typography.body, color: fecaTheme.colors.onSurfaceVariant, marginTop: fecaTheme.spacing.sm },
+  organizer: { ...fecaTheme.typography.meta, color: fecaTheme.colors.muted, marginTop: fecaTheme.spacing.sm },
   infoCard: { backgroundColor: fecaTheme.surfaces.low, borderRadius: fecaTheme.radii.md, gap: fecaTheme.spacing.md, marginTop: fecaTheme.spacing.lg, padding: fecaTheme.spacing.md },
   infoRow: { alignItems: "center", flexDirection: "row", gap: fecaTheme.spacing.md },
   infoCopy: { flex: 1 },

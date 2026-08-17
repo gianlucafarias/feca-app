@@ -204,8 +204,6 @@ export async function fetchPlanChat(
     { headers: authHeaders(accessToken) },
   );
   if (!response.ok) {
-    // Keep the helper's legacy network message while preserving status/code for chat gating.
-    if (response.status === 403) await throwApiError(response);
     await throwApiError(response);
   }
   return normalizeApiPlanChatPage(await readJson(response));
@@ -226,8 +224,11 @@ export async function sendPlanChatMessage(
   );
   if (!response.ok) await throwApiError(response);
   const payload = await readJson(response);
-  const page = normalizeApiPlanChatPage({ messages: [payload] });
-  if (!page.messages[0]) {
+  const record = payload !== null && typeof payload === "object" && !Array.isArray(payload)
+    ? (payload as Record<string, unknown>)
+    : null;
+  const page = normalizeApiPlanChatPage({ messages: [record?.message ?? payload] });
+  if (!page.messages[0]?.id || !page.messages[0].body) {
     throw new ApiRequestError("Respuesta inválida del servidor", response.status);
   }
   return page.messages[0];

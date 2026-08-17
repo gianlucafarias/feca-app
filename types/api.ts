@@ -200,6 +200,10 @@ export type ApiNotificationType =
   | "follow"
   | "group_invite"
   | "group_joined"
+  | "group_join_request"
+  | "group_join_approved"
+  | "group_join_rejected"
+  | "group_message"
   | "group_event_proposed"
   | "group_event_rsvp"
   | "visit_created"
@@ -239,6 +243,13 @@ export type ApiSavedPlaceRow = {
 };
 
 export type ApiGroupEventStatus = "proposed" | "confirmed" | "completed";
+
+export type ApiPlanEventStatus =
+  | "proposed"
+  | "announcement"
+  | "confirmed"
+  | "completed"
+  | "cancelled";
 
 export type ApiGroupVisibility = "private" | "public_followers";
 
@@ -339,11 +350,12 @@ export type ApiPlan = {
   id: string;
   name: string;
   description?: string | null;
+  createdBy?: ApiUserPublic | null;
   visibility: ApiPlanVisibility;
   joinPolicy: ApiPlanJoinPolicy;
   nextEvent?: {
     date: string;
-    status: ApiGroupEventStatus;
+    status: ApiPlanEventStatus;
     place: {
       id: string;
       name: string;

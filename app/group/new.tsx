@@ -37,6 +37,18 @@ import type {
 
 type Step = "name" | "join" | "members" | "success";
 
+function formatPlanDateLabel(value: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return new Intl.DateTimeFormat("es-ES", {
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    month: "short",
+    weekday: "short",
+  }).format(date);
+}
+
 export default function NewGroupScreen() {
   const { session } = useAuth();
   const accessToken = session?.accessToken;
@@ -240,7 +252,7 @@ export default function NewGroupScreen() {
               <Ionicons color={fecaTheme.colors.primary} name={selectedPlace ? "checkmark-circle" : "location-outline"} size={20} />
               <View style={styles.placePickerCopy}>
                 <Text style={styles.placePickerTitle}>{selectedPlace ? selectedPlace.name : "Elegir lugar y fecha"}</Text>
-                <Text style={styles.placePickerMeta}>{selectedDate ? selectedDate : "Necesario para un plan público"}</Text>
+                <Text style={styles.placePickerMeta}>{selectedDate ? formatPlanDateLabel(selectedDate) : "Necesario para un plan público"}</Text>
               </View>
               <Ionicons color={fecaTheme.colors.muted} name="chevron-forward" size={18} />
             </Pressable>

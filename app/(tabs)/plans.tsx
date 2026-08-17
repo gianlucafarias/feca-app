@@ -13,6 +13,7 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import type { Region } from "react-native-maps";
 
 import { PlanCard } from "@/components/plans/plan-card";
 import { PlanMap } from "@/components/plans/plan-map";
@@ -35,6 +36,7 @@ import type { FecaGroup, FecaPlan } from "@/types/feca";
 
 type Segment = "discover" | "mine";
 type ViewMode = "list" | "map";
+type MapBounds = { maxLat: number; maxLng: number; minLat: number; minLng: number };
 
 const FILTERS: { label: string; value: ApiPlanDiscoveryWindow }[] = [
   { label: "Ahora", value: "now" },
@@ -58,10 +60,11 @@ export default function PlansScreen() {
   const [cityPickerOpen, setCityPickerOpen] = useState(false);
   const [cityPickerNonce, setCityPickerNonce] = useState(0);
   const [cityUi, setCityUi] = useState<{ label: string; placeId: string } | null>(null);
+  const [selectedMapPlanId, setSelectedMapPlanId] = useState<string | null>(null);
 
   const cityLabel = cityUi?.label || session?.user.city || "Tu ciudad";
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (bounds?: MapBounds) => {
     if (!accessToken) {
       setPlans([]);
       setMine([]);
@@ -79,6 +82,7 @@ export default function PlansScreen() {
           cityGooglePlaceId: cityUi?.placeId || session?.user.cityGooglePlaceId,
           window: filter,
           ...planDateFilterBounds(filter),
+          ...bounds,
           limit: 40,
         });
         setPlans(result.plans.map(mapApiPlanToFecaPlan));
@@ -90,6 +94,16 @@ export default function PlansScreen() {
       setLoading(false);
     }
   }, [accessToken, cityUi?.placeId, filter, segment, session?.user.cityGooglePlaceId]);
+
+  const handleMapRegionChange = useCallback((region: Region) => {
+    if (segment !== "discover" || viewMode !== "map") return;
+    void load({
+      maxLat: region.latitude + region.latitudeDelta / 2,
+      maxLng: region.longitude + region.longitudeDelta / 2,
+      minLat: region.latitude - region.latitudeDelta / 2,
+      minLng: region.longitude - region.longitudeDelta / 2,
+    });
+  }, [load, segment, viewMode]);
 
   useFocusEffect(useCallback(() => { void load(); }, [load]));
 
@@ -118,6 +132,7 @@ export default function PlansScreen() {
 
   const contentPadding = { paddingBottom: paddingBottomWithFloatingTabBar(insets.bottom) + 72 };
   const isEmpty = !loading && (segment === "discover" ? plans.length === 0 : mine.length === 0);
+  const showEmptyState = isEmpty && !(segment === "discover" && viewMode === "map");
 
   if (!accessToken) return <Redirect href="/(onboarding)/welcome" />;
 
@@ -169,7 +184,7 @@ export default function PlansScreen() {
         <View style={styles.center}><ActivityIndicator color={fecaTheme.colors.primary} size="large" /></View>
       ) : error ? (
         <View style={styles.state}><EmptyState description={error} icon="cloud-offline-outline" title="No pudimos cargar los planes" /><Pressable onPress={() => void load()} style={styles.retry}><Text style={styles.retryText}>Volver a intentar</Text></Pressable></View>
-      ) : isEmpty ? (
+      ) : showEmptyState ? (
         <View style={styles.state}><EmptyState description={segment === "discover" ? "Prueba otra fecha o crea el primer plan público de tu ciudad." : "Cuando te unas o crees un plan, aparecerá acá."} icon="people-outline" title={segment === "discover" ? "Todavía no hay planes" : "Todavía no tienes planes"} /></View>
       ) : segment === "discover" && viewMode === "map" ? (
         <FlatList
@@ -178,7 +193,7 @@ export default function PlansScreen() {
           contentContainerStyle={[styles.list, contentPadding]}
           refreshControl={<RefreshControl onRefresh={() => void onRefresh()} refreshing={refreshing} tintColor={fecaTheme.colors.primary} />}
           renderItem={({ item }) => <PlanCard plan={item} onAction={(plan) => void handlePlanAction(plan)} />}
-          ListHeaderComponent={<PlanMap initialLatitude={session.user.lat} initialLongitude={session.user.lng} onSelectPlan={(plan) => router.push(`/group/${plan.id}`)} plans={plans} />}
+          ListHeaderComponent={<PlanMap initialLatitude={session.user.lat} initialLongitude={session.user.lng} onOpenPlan={(plan) => router.push(`/group/${plan.id}`)} onRegionChangeComplete={handleMapRegionChange} onSelectPlan={(plan) => setSelectedMapPlanId(plan.id)} plans={plans} selectedPlanId={selectedMapPlanId} />}
           ItemSeparatorComponent={() => <View style={styles.gap} />}
           showsVerticalScrollIndicator={false}
         />

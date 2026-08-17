@@ -80,7 +80,12 @@ function normalizeNextEvent(raw: unknown): ApiPlan["nextEvent"] {
   if (!date || !placeName) return null;
   const statusRaw = firstString(raw, "status") ?? "confirmed";
   const status =
-    statusRaw === "proposed" || statusRaw === "completed" ? statusRaw : "confirmed";
+    statusRaw === "proposed" ||
+    statusRaw === "announcement" ||
+    statusRaw === "completed" ||
+    statusRaw === "cancelled"
+      ? statusRaw
+      : "confirmed";
   return {
     date,
     status,
@@ -110,11 +115,15 @@ export function normalizeApiPlan(raw: unknown): ApiPlan {
   const viewerId = firstString(raw, "viewerId", "viewer_id");
   const nextEvent = normalizeNextEvent(raw.nextEvent ?? raw.next_event ?? raw.event);
   const visibilityRaw = firstString(raw, "visibility") ?? "public";
+  const createdBy = raw.createdBy || raw.created_by
+    ? normalizeApiUserPublic(raw.createdBy ?? raw.created_by)
+    : null;
 
   return {
     id: firstString(raw, "id") ?? "",
     name: firstString(raw, "name", "title") ?? "Plan sin título",
     description: (raw.description ?? null) as string | null,
+    createdBy,
     visibility: visibilityRaw === "private" ? "private" : "public",
     joinPolicy:
       joinPolicyRaw === "request_approval" || joinPolicyRaw === "approval"
@@ -169,6 +178,7 @@ export function mapApiPlanToFecaPlan(api: ApiPlan): FecaPlan {
   return {
     id: api.id,
     title: api.name,
+    createdBy: api.createdBy ? mapUserToPlanMember(api.createdBy) : undefined,
     description: api.description?.trim() || undefined,
     visibility: api.visibility,
     joinPolicy: api.joinPolicy,

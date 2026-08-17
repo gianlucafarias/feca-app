@@ -209,6 +209,7 @@ export type FecaPlanMember = {
 export type FecaPlan = {
   id: string;
   title: string;
+  createdBy?: FecaPlanMember;
   description?: string;
   visibility: PlanVisibility;
   joinPolicy: PlanJoinPolicy;
