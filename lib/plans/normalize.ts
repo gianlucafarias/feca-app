@@ -131,7 +131,12 @@ export function normalizeApiPlan(raw: unknown): ApiPlan {
     name: firstString(raw, "name", "title") ?? "Plan sin título",
     description: (raw.description ?? null) as string | null,
     createdBy,
-    visibility: visibilityRaw === "private" ? "private" : "public",
+    visibility:
+      visibilityRaw === "private"
+        ? "private"
+        : visibilityRaw === "public_followers"
+          ? "public_followers"
+          : "public",
     joinPolicy:
       joinPolicyRaw === "request_approval" || joinPolicyRaw === "approval"
         ? "request_approval"

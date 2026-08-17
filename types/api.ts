@@ -252,7 +252,7 @@ export type ApiPlanEventStatus =
   | "completed"
   | "cancelled";
 
-export type ApiGroupVisibility = "private" | "public_followers";
+export type ApiGroupVisibility = "private" | "public_followers" | "public";
 
 export type ApiPlaceProposalPolicy = "all_members" | "owner_only";
 
@@ -328,7 +328,7 @@ export type ApiGroup = {
 };
 
 /** Contrato móvil de descubrimiento de planes en `/v1/plans`. */
-export type ApiPlanVisibility = "public" | "private";
+export type ApiPlanVisibility = "public" | "public_followers" | "private";
 
 export type ApiPlanJoinPolicy = "open" | "request_approval" | "invite_only";
 

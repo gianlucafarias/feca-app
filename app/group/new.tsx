@@ -61,7 +61,7 @@ export default function NewGroupScreen() {
   const [joinBusy, setJoinBusy] = useState(false);
   const [createBusy, setCreateBusy] = useState(false);
   const [planVisibility, setPlanVisibility] =
-    useState<GroupVisibility>("public_followers");
+    useState<GroupVisibility>("public");
   const [joinPolicy, setJoinPolicy] = useState<"open" | "request_approval" | "invite_only">("open");
   const [selectedPlace, setSelectedPlace] = useState<Place | null>(null);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
@@ -151,7 +151,7 @@ export default function NewGroupScreen() {
     void (async () => {
       setCreateBusy(true);
       try {
-        if (planVisibility === "public_followers") {
+        if (planVisibility === "public" || planVisibility === "public_followers") {
           if (!selectedPlace || !selectedDate) return;
           const created = await createPlan(accessToken, {
             title: groupName.trim(),
@@ -162,7 +162,7 @@ export default function NewGroupScreen() {
               ? { googlePlaceId: selectedPlace.googlePlaceId }
               : {}),
             dateTime: selectedDate,
-            visibility: "public",
+            visibility: planVisibility,
             joinPolicy,
             ...(description.trim() ? { description: description.trim() } : {}),
             ...(selectedMemberIds.length > 0 ? { inviteUserIds: selectedMemberIds } : {}),
@@ -265,10 +265,26 @@ export default function NewGroupScreen() {
             />
             <Text style={styles.planSettingsTitle}>Visibilidad</Text>
             <Text style={styles.planSettingsHint}>
-              Público: tus seguidores pueden ver el plan. Privado: solo quienes
-              invitas o quien tenga el código.
+              Público aparece en Descubrir. Solo seguidores queda visible para tu red.
+              Privado se comparte por invitación o código.
             </Text>
             <View style={styles.planChipRow}>
+              <Pressable
+                onPress={() => setPlanVisibility("public")}
+                style={[
+                  styles.planChip,
+                  planVisibility === "public" && styles.planChipActive,
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.planChipText,
+                    planVisibility === "public" && styles.planChipTextActive,
+                  ]}
+                >
+                  Público
+                </Text>
+              </Pressable>
               <Pressable
                 onPress={() => setPlanVisibility("public_followers")}
                 style={[
@@ -282,7 +298,7 @@ export default function NewGroupScreen() {
                     planVisibility === "public_followers" && styles.planChipTextActive,
                   ]}
                 >
-                  Público
+                  Solo seguidores
                 </Text>
               </Pressable>
               <Pressable
@@ -338,6 +354,22 @@ export default function NewGroupScreen() {
                   Solicitar
                 </Text>
               </Pressable>
+              <Pressable
+                onPress={() => setJoinPolicy("invite_only")}
+                style={[
+                  styles.planChip,
+                  joinPolicy === "invite_only" && styles.planChipActive,
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.planChipText,
+                    joinPolicy === "invite_only" && styles.planChipTextActive,
+                  ]}
+                >
+                  Solo invitados
+                </Text>
+              </Pressable>
             </View>
 
             <Text style={styles.planSettingsTitle}>Propuestas de otros miembros</Text>
@@ -390,7 +422,7 @@ export default function NewGroupScreen() {
               <Text style={styles.joinLinkText}>Tengo un código de invitación</Text>
             </Pressable>
             <GradientButton
-              disabled={!groupName.trim() || (planVisibility === "public_followers" && (!selectedPlace || !selectedDate))}
+              disabled={!groupName.trim() || ((planVisibility === "public" || planVisibility === "public_followers") && (!selectedPlace || !selectedDate))}
               label="Siguiente"
               onPress={() => goToStep("members")}
             />

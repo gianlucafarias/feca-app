@@ -125,7 +125,7 @@ export type OnboardingDraft = {
 
 export type GroupEventStatus = "proposed" | "confirmed" | "completed";
 
-export type GroupVisibility = "private" | "public_followers";
+export type GroupVisibility = "private" | "public_followers" | "public";
 
 export type PlaceProposalPolicy = "all_members" | "owner_only";
 
@@ -188,7 +188,7 @@ export type FecaGroup = {
   memberCount?: number;
 };
 
-export type PlanVisibility = "public" | "private";
+export type PlanVisibility = "public" | "public_followers" | "private";
 
 export type PlanJoinPolicy = "open" | "request_approval" | "invite_only";
 
