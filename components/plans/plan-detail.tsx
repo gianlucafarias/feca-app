@@ -109,7 +109,7 @@ export function PlanDetail({ plan: initialPlan, accessToken }: PlanDetailProps) 
   const handleReport = () => {
     Alert.alert("Reportar plan", "¿Quieres reportar este plan por contenido inapropiado?", [
       { text: "Cancelar", style: "cancel" },
-      { text: "Reportar", style: "destructive", onPress: () => { void reportPlan(plan.id, accessToken, "inappropriate_content").catch(() => undefined); } },
+      { text: "Reportar", style: "destructive", onPress: () => { void reportPlan(plan.id, accessToken, "inappropriate_content").then(() => Alert.alert("Reporte enviado", "Gracias por avisarnos.")).catch((reason) => Alert.alert("No se pudo reportar", reason instanceof Error ? reason.message : "Inténtalo de nuevo.")); } },
     ]);
   };
 

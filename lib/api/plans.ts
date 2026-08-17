@@ -175,8 +175,22 @@ export async function setPlanRsvp(
   return normalizeApiPlan(record?.plan ?? payload);
 }
 
-export const reportPlan = (planId: string, accessToken: string, reason: string) =>
-  planAction(planId, accessToken, "report", { reason });
+export async function reportPlan(
+  planId: string,
+  accessToken: string,
+  reason: string,
+): Promise<void> {
+  const response = await apiFetch(
+    `${getApiBaseUrl()}/v1/plans/${encodeURIComponent(planId)}/report`,
+    {
+      method: "POST",
+      headers: authHeaders(accessToken, true),
+      body: JSON.stringify({ reason }),
+    },
+  );
+  if (!response.ok) await throwApiError(response);
+  await readJson(response);
+}
 
 export async function fetchPlanRequests(
   planId: string,
