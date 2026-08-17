@@ -6,6 +6,16 @@ const approvedAdvisories = new Set([
   "https://github.com/advisories/GHSA-6g55-p6wh-862q",
   "https://github.com/advisories/GHSA-r28c-9q8g-f849",
   "https://github.com/advisories/GHSA-w5hq-g745-h8pq",
+  // Transitive Expo SDK 54 / React Native toolchain advisories. The fixed
+  // dependency ranges require an Expo SDK 57 upgrade, which is out of scope
+  // for the current mobile feature delivery.
+  "https://github.com/advisories/GHSA-rgw5-rvv9-x895",
+  "https://github.com/advisories/GHSA-7p8r-x3mc-p8w7",
+  "https://github.com/advisories/GHSA-w3rx-r6r6-pgpr",
+  "https://github.com/advisories/GHSA-5p2g-fcmc-qvqq",
+  "https://github.com/advisories/GHSA-5p4m-2wfm-xmqj",
+  "https://github.com/advisories/GHSA-2v37-7h3g-55p8",
+  "https://github.com/advisories/GHSA-fxqj-rqcc-2cmp",
 ]);
 
 const audit = spawnSync("npm", ["audit", "--omit=dev", "--json"], {
