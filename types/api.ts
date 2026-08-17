@@ -354,8 +354,11 @@ export type ApiPlan = {
   visibility: ApiPlanVisibility;
   joinPolicy: ApiPlanJoinPolicy;
   nextEvent?: {
+    id: string;
     date: string;
     status: ApiPlanEventStatus;
+    myRsvp?: ApiEventRsvp;
+    allowsRsvp?: boolean;
     place: {
       id: string;
       name: string;

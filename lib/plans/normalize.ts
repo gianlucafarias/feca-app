@@ -86,8 +86,15 @@ function normalizeNextEvent(raw: unknown): ApiPlan["nextEvent"] {
     statusRaw === "cancelled"
       ? statusRaw
       : "confirmed";
+  const myRsvpRaw = firstString(raw, "myRsvp", "my_rsvp");
   return {
     date,
+    id: firstString(raw, "id") ?? "",
+    allowsRsvp: raw.allowsRsvp === true || raw.allows_rsvp === true,
+    myRsvp:
+      myRsvpRaw === "going" || myRsvpRaw === "maybe" || myRsvpRaw === "declined"
+        ? myRsvpRaw
+        : "none",
     status,
     place: {
       id: firstString(placeRaw, "id", "placeId", "place_id", "googlePlaceId") ?? "",
@@ -178,10 +185,13 @@ export function mapApiPlanToFecaPlan(api: ApiPlan): FecaPlan {
   return {
     id: api.id,
     title: api.name,
+    allowsRsvp: Boolean(nextEvent?.allowsRsvp),
     createdBy: api.createdBy ? mapUserToPlanMember(api.createdBy) : undefined,
     description: api.description?.trim() || undefined,
     visibility: api.visibility,
     joinPolicy: api.joinPolicy,
+    myRsvp: nextEvent?.myRsvp ?? "none",
+    nextEventId: nextEvent?.id,
     placeName: place?.name?.trim() || "Lugar por confirmar",
     placeAddress: address || undefined,
     placePhotoUrl: place?.photoUrl ?? null,

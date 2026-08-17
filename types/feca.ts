@@ -209,6 +209,9 @@ export type FecaPlanMember = {
 export type FecaPlan = {
   id: string;
   title: string;
+  nextEventId?: string;
+  myRsvp: EventRsvp;
+  allowsRsvp: boolean;
   createdBy?: FecaPlanMember;
   description?: string;
   visibility: PlanVisibility;

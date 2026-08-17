@@ -2,6 +2,7 @@ import type {
   ApiPlan,
   ApiPlanChatPage,
   ApiPlanDiscoveryWindow,
+  ApiEventRsvp,
   ApiPlanRequest,
   ApiPlansDiscoveryResponse,
 } from "@/types/api";
@@ -151,6 +152,28 @@ export async function cancelPlanJoinRequest(planId: string, accessToken: string)
 
 export const leavePlan = (planId: string, accessToken: string) =>
   planAction(planId, accessToken, "leave");
+
+export async function setPlanRsvp(
+  planId: string,
+  eventId: string,
+  accessToken: string,
+  rsvp: ApiEventRsvp,
+): Promise<ApiPlan> {
+  const response = await apiFetch(
+    `${getApiBaseUrl()}/v1/plans/${encodeURIComponent(planId)}/events/${encodeURIComponent(eventId)}/rsvp`,
+    {
+      method: "POST",
+      headers: authHeaders(accessToken, true),
+      body: JSON.stringify({ rsvp }),
+    },
+  );
+  if (!response.ok) await throwApiError(response);
+  const payload = await readJson(response);
+  const record = payload !== null && typeof payload === "object" && !Array.isArray(payload)
+    ? (payload as Record<string, unknown>)
+    : null;
+  return normalizeApiPlan(record?.plan ?? payload);
+}
 
 export const reportPlan = (planId: string, accessToken: string, reason: string) =>
   planAction(planId, accessToken, "report", { reason });

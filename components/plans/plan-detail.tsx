@@ -24,14 +24,21 @@ import {
   reportPlan,
   requestToJoinPlan,
   resolvePlanRequest,
+  setPlanRsvp,
 } from "@/lib/api/plans";
 import { mapApiPlanToFecaPlan, normalizeApiPlanRequest } from "@/lib/plans/normalize";
 import { selectPlanCta } from "@/lib/plans/state";
 import { fecaTheme } from "@/theme/feca";
 import type { ApiPlanRequest } from "@/types/api";
-import type { FecaPlan } from "@/types/feca";
+import type { EventRsvp, FecaPlan } from "@/types/feca";
 
 type PlanDetailProps = { plan: FecaPlan; accessToken: string };
+
+const RSVP_OPTIONS: { label: string; value: EventRsvp }[] = [
+  { label: "Voy", value: "going" },
+  { label: "Tal vez", value: "maybe" },
+  { label: "No puedo", value: "declined" },
+];
 
 export function PlanDetail({ plan: initialPlan, accessToken }: PlanDetailProps) {
   const [plan, setPlan] = useState(initialPlan);
@@ -83,6 +90,18 @@ export function PlanDetail({ plan: initialPlan, accessToken }: PlanDetailProps) 
     ]);
   };
 
+  const handleRsvp = async (rsvp: EventRsvp) => {
+    if (!plan.nextEventId || !plan.allowsRsvp) return;
+    setBusy(true);
+    try {
+      setPlan(mapApiPlanToFecaPlan(await setPlanRsvp(plan.id, plan.nextEventId, accessToken, rsvp)));
+    } catch (reason) {
+      Alert.alert("No se pudo actualizar tu respuesta", reason instanceof Error ? reason.message : "Inténtalo de nuevo.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const handleShare = async () => {
     await Share.share({ message: `${plan.title} · ${plan.placeName}\nhttps://feca.cc/group/${plan.id}` });
   };
@@ -119,6 +138,7 @@ export function PlanDetail({ plan: initialPlan, accessToken }: PlanDetailProps) 
           <InfoRow icon="calendar-outline" label={plan.dateTime ? formatDetailDate(plan.dateTime) : "Fecha por confirmar"} value={plan.approvalRequired ? "Plan con acceso controlado" : "Salida pública"} />
           <InfoRow icon="people-outline" label={`${plan.memberCount} ${plan.memberCount === 1 ? "persona" : "personas"}`} value="Participantes" />
         </View>
+        {canChat && plan.allowsRsvp ? <View style={styles.rsvpBlock}><Text style={styles.rsvpTitle}>¿Vas?</Text><View style={styles.rsvpRow}>{RSVP_OPTIONS.map((option) => <Pressable key={option.value} disabled={busy} onPress={() => void handleRsvp(option.value)} style={[styles.rsvpChip, plan.myRsvp === option.value && styles.rsvpChipActive]}><Text style={[styles.rsvpChipText, plan.myRsvp === option.value && styles.rsvpChipTextActive]}>{option.label}</Text></Pressable>)}</View></View> : null}
         {!canSeeAddress ? <View style={styles.redaction}><Ionicons color={fecaTheme.colors.primary} name="lock-closed-outline" size={18} /><Text style={styles.redactionText}>Únete al plan para ver la dirección exacta y abrir el chat.</Text></View> : <Text style={styles.address}>{plan.placeAddress || "La dirección se confirmará en el plan."}</Text>}
         <View style={styles.memberSection}><Text style={styles.sectionTitle}>Quiénes van</Text><View style={styles.memberRow}>{plan.members.map((member, index) => <View key={member.id || `${member.displayName}-${index}`} style={styles.member}><AvatarBadge accent={index % 2 ? fecaTheme.colors.secondarySoft : fecaTheme.colors.primary} name={member.displayName} size={40} /><Text numberOfLines={1} style={styles.memberName}>{member.displayName}</Text></View>)}</View></View>
         {canChat ? <Pressable onPress={() => router.push(`/group/${plan.id}/chat`)} style={styles.secondaryButton}><Ionicons color={fecaTheme.colors.primary} name="chatbubble-ellipses-outline" size={19} /><Text style={styles.secondaryButtonText}>Abrir chat del plan</Text></Pressable> : null}
@@ -155,6 +175,13 @@ const styles = StyleSheet.create({
   title: { ...fecaTheme.typography.display, color: fecaTheme.colors.onSurface, fontSize: 36, lineHeight: 40, marginTop: fecaTheme.spacing.md },
   description: { ...fecaTheme.typography.body, color: fecaTheme.colors.onSurfaceVariant, marginTop: fecaTheme.spacing.sm },
   organizer: { ...fecaTheme.typography.meta, color: fecaTheme.colors.muted, marginTop: fecaTheme.spacing.sm },
+  rsvpBlock: { backgroundColor: fecaTheme.surfaces.low, borderRadius: fecaTheme.radii.md, marginTop: fecaTheme.spacing.md, padding: fecaTheme.spacing.md },
+  rsvpTitle: { ...fecaTheme.typography.bodyStrong, color: fecaTheme.colors.onSurface, fontSize: 14 },
+  rsvpRow: { flexDirection: "row", flexWrap: "wrap", gap: fecaTheme.spacing.xs, marginTop: fecaTheme.spacing.sm },
+  rsvpChip: { backgroundColor: fecaTheme.surfaces.high, borderRadius: fecaTheme.radii.pill, paddingHorizontal: 12, paddingVertical: 8 },
+  rsvpChipActive: { backgroundColor: fecaTheme.colors.primary },
+  rsvpChipText: { ...fecaTheme.typography.meta, color: fecaTheme.colors.onSurfaceVariant, fontSize: 12 },
+  rsvpChipTextActive: { color: fecaTheme.colors.onPrimary },
   infoCard: { backgroundColor: fecaTheme.surfaces.low, borderRadius: fecaTheme.radii.md, gap: fecaTheme.spacing.md, marginTop: fecaTheme.spacing.lg, padding: fecaTheme.spacing.md },
   infoRow: { alignItems: "center", flexDirection: "row", gap: fecaTheme.spacing.md },
   infoCopy: { flex: 1 },
